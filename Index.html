@@ -1,0 +1,71 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101815">
+  <meta name="description" content="TOKOKU - Aplikasi penjualan toko">
+  <title>TOKOKU | Sistem Penjualan Toko</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <h2>🟢 TOKOKU</h2>
+      <p class="subtitle">STORE MANAGEMENT</p>
+      <nav>
+        <a class="active" href="#">▦ Dashboard</a>
+        <a href="#">▣ Kasir</a>
+        <a href="#">▤ Produk</a>
+        <a href="#">▥ Stok Barang</a>
+        <a href="#">▧ Laporan</a>
+        <a href="#">⚙ Pengaturan</a>
+      </nav>
+      <small>TOKOKU v0.1.0</small>
+    </aside>
+
+    <main>
+      <header>
+        <div>
+          <small>TOKO KELONTONG</small>
+          <h3>Dashboard</h3>
+        </div>
+        <span id="status">Memeriksa koneksi...</span>
+      </header>
+
+      <section class="welcome">
+        <p>RINGKASAN TOKO</p>
+        <h1>Selamat datang, Owner 👋</h1>
+        <span>Pantau aktivitas tokomu hari ini.</span>
+      </section>
+
+      <section class="stats">
+        <article>
+          <span>Penjualan Hari Ini</span>
+          <h2>Rp0</h2>
+        </article>
+        <article>
+          <span>Jumlah Transaksi</span>
+          <h2>0</h2>
+        </article>
+        <article>
+          <span>Total Produk</span>
+          <h2>0</h2>
+        </article>
+        <article>
+          <span>Menunggu Sinkronisasi</span>
+          <h2>0</h2>
+        </article>
+      </section>
+
+      <section class="activity">
+        <h3>Aktivitas Terbaru</h3>
+        <p>Belum ada transaksi.</p>
+      </section>
+    </main>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>

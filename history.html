@@ -1,0 +1,261 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101815">
+<title>Riwayat Transaksi | TOKOKU</title>
+
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  padding: 20px;
+  background: #101815;
+  color: #edf5ef;
+  font-family: Arial, sans-serif;
+}
+.container { max-width: 900px; margin: auto; }
+h1 { color: #62d49a; }
+a { color: #62d49a; }
+.card {
+  background: #17221d;
+  border: 1px solid #2b3b32;
+  border-radius: 12px;
+  padding: 18px;
+  margin: 18px 0;
+}
+input {
+  width: 100%;
+  padding: 12px;
+  background: #101815;
+  color: white;
+  border: 1px solid #2b3b32;
+  border-radius: 7px;
+  margin: 8px 0;
+}
+.transaction {
+  padding: 15px 0;
+  border-bottom: 1px solid #2b3b32;
+}
+.transaction strong { color: #62d49a; }
+small { color: #91a397; }
+button {
+  padding: 10px 14px;
+  border: none;
+  border-radius: 7px;
+  background: #62d49a;
+  color: #101815;
+  font-weight: bold;
+  margin: 5px 3px 5px 0;
+}
+.empty {
+  text-align: center;
+  color: #91a397;
+  padding: 25px;
+}
+@media print {
+  body { background: white; color: black; padding: 0; }
+  .no-print { display: none !important; }
+  .card { border: none; }
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<div class="no-print">
+<a href="./index.html">← Dashboard</a>
+</div>
+
+<h1>📋 Riwayat Transaksi</h1>
+
+<div class="card">
+<h3>Ringkasan Penjualan</h3>
+<p>Total Transaksi: <strong id="count">0</strong></p>
+<h2 id="sales" style="color:#62d49a">Rp0</h2>
+<small>Total penjualan tersimpan di perangkat ini.</small>
+</div>
+
+<div class="card no-print">
+<h3>Cari Transaksi</h3>
+<input id="search" placeholder="Cari nomor transaksi atau tanggal...">
+<button onclick="loadHistory()">Muat Ulang</button>
+</div>
+
+<div class="card">
+<h3>Daftar Transaksi</h3>
+<div id="transactionList">Memuat...</div>
+</div>
+
+<div id="receiptArea"></div>
+
+</div>
+
+<script>
+let db;
+let transactions = [];
+
+const money = value =>
+  "Rp" + Number(value).toLocaleString("id-ID");
+
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open("TOKOKU_DB", 2);
+
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+function getTransactions() {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction("transactions", "readonly");
+    const req = tx.objectStore("transactions").getAll();
+
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function loadHistory() {
+  transactions = await getTransactions();
+
+  transactions.sort((a, b) =>
+    new Date(b.date) - new Date(a.date)
+  );
+
+  const query = document.getElementById("search")
+    .value.toLowerCase();
+
+  const filtered = transactions.filter(t => {
+    const date = new Date(t.date).toLocaleString("id-ID");
+    return String(t.id).includes(query) ||
+      date.toLowerCase().includes(query);
+  });
+
+  document.getElementById("count").textContent =
+    transactions.length;
+
+  const totalSales = transactions.reduce(
+    (sum, t) => sum + Number(t.total || 0), 0
+  );
+
+  document.getElementById("sales").textContent =
+    money(totalSales);
+
+  const list = document.getElementById("transactionList");
+  list.innerHTML = "";
+
+  if (!filtered.length) {
+    list.textContent = "Belum ada transaksi.";
+    list.className = "empty";
+    return;
+  }
+
+  list.className = "";
+
+  filtered.forEach(t => {
+    const item = document.createElement("div");
+    item.className = "transaction";
+
+    const title = document.createElement("strong");
+    title.textContent = "Transaksi #" + t.id;
+
+    const date = document.createElement("small");
+    date.textContent =
+      new Date(t.date).toLocaleString("id-ID");
+
+    const detail = document.createElement("p");
+    detail.textContent =
+      (t.items || []).map(i =>
+        i.name + " × " + i.qty
+      ).join(", ");
+
+    const total = document.createElement("h3");
+    total.textContent = money(t.total);
+
+    const button = document.createElement("button");
+    button.textContent = "Lihat / Cetak Struk";
+    button.onclick = () => printReceipt(t.id);
+
+    item.append(title, document.createElement("br"),
+      date, detail, total, button);
+
+    list.appendChild(item);
+  });
+}
+
+function printReceipt(id) {
+  const t = transactions.find(x => x.id === id);
+  if (!t) return;
+
+  const area = document.getElementById("receiptArea");
+  area.innerHTML = "";
+
+  const receipt = document.createElement("div");
+  receipt.style.cssText =
+    "background:white;color:black;padding:20px;max-width:350px;margin:auto;font-family:monospace";
+
+  const heading = document.createElement("h2");
+  heading.textContent = "TOKOKU";
+
+  const subtitle = document.createElement("p");
+  subtitle.textContent = "BUKTI PEMBAYARAN";
+
+  const number = document.createElement("p");
+  number.textContent = "No: " + t.id;
+
+  const date = document.createElement("p");
+  date.textContent =
+    new Date(t.date).toLocaleString("id-ID");
+
+  const line = document.createElement("hr");
+
+  receipt.append(heading, subtitle, number, date, line);
+
+  (t.items || []).forEach(i => {
+    const row = document.createElement("p");
+    row.textContent =
+      i.name + " (" + i.qty + " x " +
+      money(i.price) + ") = " +
+      money(i.qty * i.price);
+    receipt.appendChild(row);
+  });
+
+  const separator = document.createElement("hr");
+
+  const total = document.createElement("h3");
+  total.textContent = "TOTAL: " + money(t.total);
+
+  const payment = document.createElement("p");
+  payment.textContent = "Bayar: " + money(t.payment);
+
+  const change = document.createElement("p");
+  change.textContent = "Kembali: " + money(t.change);
+
+  const footer = document.createElement("p");
+  footer.textContent = "Terima kasih telah berbelanja!";
+
+  receipt.append(separator, total, payment, change, footer);
+  area.appendChild(receipt);
+
+  window.print();
+}
+
+document.getElementById("search").oninput = loadHistory;
+
+(async () => {
+  try {
+    db = await openDB();
+    await loadHistory();
+  } catch (error) {
+    document.getElementById("transactionList").textContent =
+      "Gagal membaca database: " + error.message;
+  }
+})();
+</script>
+</body>
+</html>

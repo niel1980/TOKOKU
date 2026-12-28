@@ -304,6 +304,17 @@ function escapeHTML(value) {
 }
 
 })();
+  setTimeout(async () => {
+  try {
+    const all = await getTransactions();
+    alert(
+      "Database: " + db.name +
+      "\nTransaksi ditemukan: " + all.length
+    );
+  } catch (e) {
+    alert("Error: " + e.message);
+  }
+}, 2000);
 </script>
 </body>
 </html>

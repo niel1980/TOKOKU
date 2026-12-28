@@ -202,73 +202,107 @@ async function loadHistory() {
   });
 }
 
+
 function printReceipt(id) {
   const t = transactions.find(x => x.id === id);
-  if (!t) return;
+  if (!t) {
+    alert("Transaksi tidak ditemukan!");
+    return;
+  }
 
-  const area = document.getElementById("receiptArea");
-  area.innerHTML = "";
+  const rows = (t.items || []).map(i => `
+    <tr>
+      <td>${escapeHTML(i.name)}</td>
+      <td>${i.qty}</td>
+      <td>${money(i.price)}</td>
+      <td>${money(i.qty * i.price)}</td>
+    </tr>
+  `).join("");
 
-  const receipt = document.createElement("div");
-  receipt.style.cssText =
-    "background:white;color:black;padding:20px;max-width:350px;margin:auto;font-family:monospace";
+  const printWindow = window.open("", "_blank");
 
-  const heading = document.createElement("h2");
-  heading.textContent = "TOKOKU";
+  if (!printWindow) {
+    alert("Izinkan pop-up untuk mencetak struk.");
+    return;
+  }
 
-  const subtitle = document.createElement("p");
-  subtitle.textContent = "BUKTI PEMBAYARAN";
+  printWindow.document.write(`
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <title>Struk TOKOKU #${t.id}</title>
+      <meta name="viewport" content="width=device-width, initial-scale=1">
+      <style>
+        body {
+          font-family: monospace;
+          color: #000;
+          background: #fff;
+          width: 300px;
+          margin: 15px auto;
+          font-size: 12px;
+        }
+        h2, .center {
+          text-align: center;
+        }
+        table {
+          width: 100%;
+          border-collapse: collapse;
+          font-size: 11px;
+        }
+        td {
+          padding: 5px 2px;
+          border-bottom: 1px dashed #999;
+        }
+        .total {
+          font-size: 16px;
+          font-weight: bold;
+        }
+        @media print {
+          body {
+            margin: 0 auto;
+          }
+          .no-print {
+            display: none;
+          }
+        }
+      </style>
+    </head>
+    <body>
+      <h2>TOKOKU</h2>
+      <p class="center">BUKTI PEMBAYARAN</p>
+      <hr>
+      <p>No: ${t.id}</p>
+      <p>${new Date(t.date).toLocaleString("id-ID")}</p>
+      <hr>
+      <table>
+        <tbody>${rows}</tbody>
+      </table>
+      <hr>
+      <p class="total">TOTAL: ${money(t.total)}</p>
+      <p>Bayar: ${money(t.payment)}</p>
+      <p>Kembali: ${money(t.change)}</p>
+      <hr>
+      <p class="center">Terima kasih telah berbelanja!</p>
+      <button class="no-print" onclick="window.print()">
+        CETAK STRUK
+      </button>
+    </body>
+    </html>
+  `);
 
-  const number = document.createElement("p");
-  number.textContent = "No: " + t.id;
-
-  const date = document.createElement("p");
-  date.textContent =
-    new Date(t.date).toLocaleString("id-ID");
-
-  const line = document.createElement("hr");
-
-  receipt.append(heading, subtitle, number, date, line);
-
-  (t.items || []).forEach(i => {
-    const row = document.createElement("p");
-    row.textContent =
-      i.name + " (" + i.qty + " x " +
-      money(i.price) + ") = " +
-      money(i.qty * i.price);
-    receipt.appendChild(row);
-  });
-
-  const separator = document.createElement("hr");
-
-  const total = document.createElement("h3");
-  total.textContent = "TOTAL: " + money(t.total);
-
-  const payment = document.createElement("p");
-  payment.textContent = "Bayar: " + money(t.payment);
-
-  const change = document.createElement("p");
-  change.textContent = "Kembali: " + money(t.change);
-
-  const footer = document.createElement("p");
-  footer.textContent = "Terima kasih telah berbelanja!";
-
-  receipt.append(separator, total, payment, change, footer);
-  area.appendChild(receipt);
-
-  window.print();
+  printWindow.document.close();
 }
 
-document.getElementById("search").oninput = loadHistory;
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[char]);
+}
 
-(async () => {
-  try {
-    db = await openDB();
-    await loadHistory();
-  } catch (error) {
-    document.getElementById("transactionList").textContent =
-      "Gagal membaca database: " + error.message;
-  }
 })();
 </script>
 </body>

@@ -7,8 +7,10 @@
   <meta name="theme-color" content="#101815">
   <meta name="description" content="TOKOKU - Aplikasi penjualan toko">
   <title>TOKOKU | Sistem Penjualan Toko</title>
-  <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="manifest" href="Manifest.json">
+  <link rel="stylesheet" href="Styles.css">
+  <link rel="manifest" href="./Manifest.json">
+<meta name="theme-color" content="#101815">
 </head>
 <body>
   <div class="app">
@@ -67,5 +69,14 @@
     </main>
   </div>
   <script src="app.js"></script>
+  <script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js")
+      .then(() => console.log("TOKOKU siap digunakan"))
+      .catch(error => console.error("Service Worker gagal:", error));
+  });
+}
+</script>
 </body>
 </html>

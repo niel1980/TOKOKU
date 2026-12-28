@@ -1,0 +1,271 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101815">
+<title>Produk | TOKOKU</title>
+
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  padding: 20px;
+  background: #101815;
+  color: #edf5ef;
+  font-family: Arial, sans-serif;
+}
+.container { max-width: 850px; margin: auto; }
+h1 { color: #62d49a; }
+.card {
+  background: #17221d;
+  border: 1px solid #2b3b32;
+  border-radius: 12px;
+  padding: 18px;
+  margin-bottom: 18px;
+}
+input {
+  width: 100%;
+  padding: 12px;
+  margin: 7px 0 13px;
+  border: 1px solid #2b3b32;
+  border-radius: 7px;
+  background: #101815;
+  color: white;
+}
+label { font-size: 13px; color: #91a397; }
+button {
+  padding: 11px 15px;
+  border: 0;
+  border-radius: 7px;
+  background: #62d49a;
+  color: #101815;
+  font-weight: bold;
+  cursor: pointer;
+  margin: 4px;
+}
+button.delete { background: #bd5555; color: white; }
+button.edit { background: #e9bd68; }
+.back { color: #62d49a; }
+.product {
+  padding: 13px 0;
+  border-bottom: 1px solid #2b3b32;
+}
+.product small { color: #91a397; }
+.actions { margin-top: 8px; }
+</style>
+</head>
+
+<body>
+<div class="container">
+<a class="back" href="./index.html">← Kembali ke Dashboard</a>
+<h1>📦 Manajemen Produk</h1>
+
+<div class="card">
+<h3 id="formTitle">Tambah Produk</h3>
+
+<form id="productForm">
+<label>Nama Produk</label>
+<input id="name" required placeholder="Contoh: Beras Ramos">
+
+<label>Kode Produk / Barcode</label>
+<input id="barcode" placeholder="Contoh: 899123456">
+
+<label>Harga Modal (Rp)</label>
+<input id="buy" type="number" min="0" required>
+
+<label>Harga Jual (Rp)</label>
+<input id="sell" type="number" min="0" required>
+
+<label>Jumlah Stok</label>
+<input id="stock" type="number" min="0" required>
+
+<button type="submit" id="saveBtn">Simpan Produk</button>
+<button type="button" id="cancelBtn" hidden>Batal Edit</button>
+</form>
+</div>
+
+<div class="card">
+<h3>Daftar Produk (<span id="count">0</span>)</h3>
+<div id="productList">Memuat produk...</div>
+</div>
+</div>
+
+<script>
+const DB_NAME = "TOKOKU_DB";
+const STORE = "products";
+let db;
+let editingId = null;
+
+const rupiah = value =>
+  "Rp" + Number(value).toLocaleString("id-ID");
+
+function openDatabase() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, 1);
+
+    request.onupgradeneeded = event => {
+      const database = event.target.result;
+      if (!database.objectStoreNames.contains(STORE)) {
+        database.createObjectStore(STORE, {
+          keyPath: "id",
+          autoIncrement: true
+        });
+      }
+    };
+
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+function getAllProducts() {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, "readonly");
+    const request = tx.objectStore(STORE).getAll();
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+function saveProduct(product) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, "readwrite");
+    const store = tx.objectStore(STORE);
+
+    if (editingId !== null) {
+      product.id = editingId;
+      store.put(product);
+    } else {
+      store.add(product);
+    }
+
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+function deleteProduct(id) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, "readwrite");
+    tx.objectStore(STORE).delete(id);
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+async function renderProducts() {
+  const products = await getAllProducts();
+  const list = document.getElementById("productList");
+
+  document.getElementById("count").textContent = products.length;
+
+  if (!products.length) {
+    list.textContent = "Belum ada produk.";
+    return;
+  }
+
+  list.innerHTML = "";
+
+  products.forEach(product => {
+    const item = document.createElement("div");
+    item.className = "product";
+
+    const title = document.createElement("strong");
+    title.textContent = product.name;
+
+    const detail = document.createElement("small");
+    detail.textContent =
+      "Kode: " + (product.barcode || "-") +
+      " | Modal: " + rupiah(product.buy) +
+      " | Jual: " + rupiah(product.sell) +
+      " | Stok: " + product.stock;
+
+    const actions = document.createElement("div");
+    actions.className = "actions";
+
+    const edit = document.createElement("button");
+    edit.className = "edit";
+    edit.textContent = "Edit";
+    edit.onclick = () => editProduct(product);
+
+    const remove = document.createElement("button");
+    remove.className = "delete";
+    remove.textContent = "Hapus";
+    remove.onclick = () => removeProduct(product.id);
+
+    item.append(title, document.createElement("br"), detail,
+      actions);
+    actions.append(edit, remove);
+    list.appendChild(item);
+  });
+}
+
+function editProduct(product) {
+  editingId = product.id;
+
+  document.getElementById("name").value = product.name;
+  document.getElementById("barcode").value = product.barcode;
+  document.getElementById("buy").value = product.buy;
+  document.getElementById("sell").value = product.sell;
+  document.getElementById("stock").value = product.stock;
+
+  document.getElementById("formTitle").textContent = "Edit Produk";
+  document.getElementById("saveBtn").textContent = "Update Produk";
+  document.getElementById("cancelBtn").hidden = false;
+
+  window.scrollTo(0, 0);
+}
+
+async function removeProduct(id) {
+  if (!confirm("Yakin ingin menghapus produk ini?")) return;
+  await deleteProduct(id);
+  await renderProducts();
+}
+
+function resetForm() {
+  editingId = null;
+  document.getElementById("productForm").reset();
+  document.getElementById("formTitle").textContent = "Tambah Produk";
+  document.getElementById("saveBtn").textContent = "Simpan Produk";
+  document.getElementById("cancelBtn").hidden = true;
+}
+
+document.getElementById("productForm").onsubmit = async event => {
+  event.preventDefault();
+
+  const product = {
+    name: document.getElementById("name").value.trim(),
+    barcode: document.getElementById("barcode").value.trim(),
+    buy: Number(document.getElementById("buy").value),
+    sell: Number(document.getElementById("sell").value),
+    stock: Number(document.getElementById("stock").value)
+  };
+
+  if (!product.name || product.buy < 0 ||
+      product.sell < 0 || product.stock < 0) {
+    alert("Periksa kembali data produk.");
+    return;
+  }
+
+  await saveProduct(product);
+  resetForm();
+  await renderProducts();
+  alert("Produk berhasil disimpan!");
+};
+
+document.getElementById("cancelBtn").onclick = resetForm;
+
+(async () => {
+  try {
+    db = await openDatabase();
+    await renderProducts();
+  } catch (error) {
+    document.getElementById("productList").textContent =
+      "Database gagal dibuka: " + error.message;
+  }
+})();
+</script>
+</body>
+</html>

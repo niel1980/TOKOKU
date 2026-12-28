@@ -1,0 +1,12 @@
+
+{
+  "name": "TOKOKU - Kasir & Manajemen Toko",
+  "short_name": "TOKOKU",
+  "description": "Aplikasi kasir dan manajemen toko kelontong",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#101815",
+  "theme_color": "#101815",
+  "orientation": "portrait",
+  "icons": []
+}

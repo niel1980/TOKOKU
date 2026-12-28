@@ -56,9 +56,23 @@ button {
   padding: 25px;
 }
 @media print {
-  body { background: white; color: black; padding: 0; }
-  .no-print { display: none !important; }
-  .card { border: none; }
+  body * {
+    visibility: hidden;
+  }
+
+  #receiptArea,
+  #receiptArea * {
+    visibility: visible;
+  }
+
+  #receiptArea {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    margin: 0;
+    padding: 10px;
+  }
 }
 </style>
 </head>

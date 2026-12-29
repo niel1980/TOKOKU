@@ -352,20 +352,26 @@ $("search").addEventListener("input",renderProducts);
 $("payment").addEventListener("input",updateChange);
 
 /* Simpan transaksi dan kurangi stok dalam satu transaksi database */
+
 function saveTransaction(soldItems,payment,total){
   return new Promise((resolve,reject)=>{
     let tx;
     let failure = "";
 
     try{
-      tx = db.transaction(["products","transactions"],"readwrite");
+      tx = db.transaction(
+        ["products","transactions"],
+        "readwrite"
+      );
 
       const productStore = tx.objectStore("products");
       const transactionStore = tx.objectStore("transactions");
 
       let completedReads = 0;
       let failed = false;
+
       const updatedProducts = [];
+      const transactionItems = [];
 
       function abortWith(message){
         if(failed) return;
@@ -392,16 +398,30 @@ function saveTransaction(soldItems,payment,total){
             return;
           }
 
-          product.stock = Number(product.stock || 0) - item.qty;
+          product.stock =
+            Number(product.stock || 0) - item.qty;
+
           updatedProducts.push(product);
+
+          transactionItems.push({
+            id:item.id,
+            name:item.name,
+            price:Number(item.price),
+            buyPrice:Number(product.buy || 0),
+            qty:Number(item.qty)
+          });
+
           completedReads++;
 
           if(completedReads === soldItems.length){
-            updatedProducts.forEach(p=>productStore.put(p));
+
+            updatedProducts.forEach(p=>{
+              productStore.put(p);
+            });
 
             transactionStore.add({
               date:new Date().toISOString(),
-              items:soldItems,
+              items:transactionItems,
               total:total,
               payment:payment,
               change:payment-total
@@ -417,11 +437,18 @@ function saveTransaction(soldItems,payment,total){
       tx.oncomplete = ()=>resolve();
 
       tx.onabort = ()=>{
-        reject(new Error(failure || tx.error?.message || "Transaksi dibatalkan."));
+        reject(new Error(
+          failure ||
+          tx.error?.message ||
+          "Transaksi dibatalkan."
+        ));
       };
 
       tx.onerror = ()=>{
-        failure = failure || tx.error?.message || "Kesalahan database.";
+        failure =
+          failure ||
+          tx.error?.message ||
+          "Kesalahan database.";
       };
 
     }catch(error){
@@ -429,6 +456,7 @@ function saveTransaction(soldItems,payment,total){
     }
   });
 }
+
 
 async function checkout(){
   if(busy || !cart.length) return;

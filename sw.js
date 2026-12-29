@@ -1,5 +1,5 @@
 
-const CACHE_NAME = "tokoku-v4";
+const CACHE_NAME = "tokoku-v5";
 
 const FILES_TO_CACHE = [
   "./",

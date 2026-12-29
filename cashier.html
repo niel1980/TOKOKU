@@ -360,58 +360,38 @@ async function checkout() {
   };
 
   tx.oncomplete = async () => {
-    busy = false;
-    cart = [];
-
-    document.getElementById("payment").value = "";
-
-    products = await getProducts();
-
-    renderProducts();
-    renderCart();
-
-    document.getElementById("lastTransaction").textContent =
-      "Transaksi berhasil disimpan.";
-
-    alert("Transaksi berhasil disimpan!");
-  };
-
-  tx.onabort = () => {
-    busy = false;
-    renderCart();
-
-    alert(
-      "Transaksi gagal disimpan. " +
-      (failed ? "Periksa stok atau data produk." : "Silakan coba lagi.")
-    );
-  };
-
-  tx.onerror = () => {
-    console.error("Database transaction error:", tx.error);
-  };
-}
-
-document.getElementById("search").oninput = renderProducts;
-document.getElementById("payment").oninput = renderCart;
-document.getElementById("checkout").onclick = checkout;
-
-document.getElementById("clearCart").onclick = () => {
-  if (busy) return;
+  busy = false;
   cart = [];
-  renderCart();
-};
 
-(async () => {
-  try {
-    db = await openDB();
-    products = await getProducts();
-    renderProducts();
-    renderCart();
-  } catch (error) {
-    document.getElementById("productList").textContent =
-      "Database gagal dibuka: " + error.message;
-  }
-})();
+  document.getElementById("payment").value = "";
+
+  products = await getProducts();
+  renderProducts();
+  renderCart();
+
+  const checkTx = db.transaction(
+    "transactions",
+    "readonly"
+  );
+
+  const request = checkTx
+    .objectStore("transactions")
+    .getAll();
+
+  request.onsuccess = () => {
+    alert(
+      "Transaksi berhasil.\n" +
+      "Jumlah catatan penjualan: " +
+      request.result.length
+    );
+
+    console.log("DATA PENJUALAN:", request.result);
+  };
+
+  request.onerror = () => {
+    alert("Gagal membaca transaksi: " + request.error);
+  };
+};
 </script>
 </body>
 </html>

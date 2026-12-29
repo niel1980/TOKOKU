@@ -406,25 +406,29 @@
 
   window.addEventListener("pageshow",loadDashboard);
 
-  if("serviceWorker" in navigator){
-    window.addEventListener("load",()=>{
-      navigator.serviceWorker.register("./sw.js", {
-  updateViaCache: "none"
-})
-.then(async registration => {
-  console.log("TOKOKU siap digunakan");
+  
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js", {
+      updateViaCache: "none"
+    })
+    .then(async registration => {
+      console.log("TOKOKU siap digunakan");
 
-  await registration.update();
+      await registration.update();
 
-  if (registration.waiting) {
-    registration.waiting.postMessage({
-      action: "SKIP_WAITING"
+      if (registration.waiting) {
+        registration.waiting.postMessage({
+          action: "SKIP_WAITING"
+        });
+      }
+    })
+    .catch(error => {
+      console.error("Service Worker gagal:", error);
     });
-  }
-})
-.catch(error => {
-  console.error("Service Worker gagal:", error);
-});
-  </script>
+  });
+}
+
+</script>
 </body>
 </html>

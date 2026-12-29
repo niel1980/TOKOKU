@@ -1,5 +1,5 @@
 
-const CACHE_NAME = "tokoku-v2";
+const CACHE_NAME = "tokoku-v3";
 
 const FILES_TO_CACHE = [
   "./",
@@ -15,9 +15,17 @@ const FILES_TO_CACHE = [
 
 self.addEventListener("install", event => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then(cache =>
-      cache.addAll(FILES_TO_CACHE)
-    )
+    caches.open(CACHE_NAME).then(async cache => {
+      await Promise.all(
+        FILES_TO_CACHE.map(async file => {
+          try {
+            await cache.add(file);
+          } catch (error) {
+            console.warn("Gagal cache:", file, error);
+          }
+        })
+      );
+    })
   );
 
   self.skipWaiting();
@@ -41,32 +49,45 @@ self.addEventListener("activate", event => {
 });
 
 self.addEventListener("fetch", event => {
-  if (event.request.method !== "GET") return;
+  const request = event.request;
+
+  if (request.method !== "GET") return;
 
   event.respondWith(
-    caches.match(event.request).then(cached => {
+    (async () => {
+      const cached = await caches.match(request, {
+        ignoreSearch: true
+      });
+
       if (cached) return cached;
 
-      return fetch(event.request).then(response => {
-        if (response.ok) {
+      try {
+        const response = await fetch(request);
+
+        if (response.ok && new URL(request.url).origin === self.location.origin) {
           const copy = response.clone();
 
-          caches.open(CACHE_NAME).then(cache => {
-            cache.put(event.request, copy);
-          });
+          caches.open(CACHE_NAME).then(cache =>
+            cache.put(request, copy)
+          );
         }
 
         return response;
-      }).catch(() => {
-        if (event.request.mode === "navigate") {
-          return caches.match("./index.html");
+
+      } catch (error) {
+        if (request.mode === "navigate") {
+          const fallback = await caches.match("./index.html");
+
+          if (fallback) return fallback;
         }
 
-        return new Response(
-          "File tidak tersedia saat offline.",
-          { status: 503 }
-        );
-      });
-    })
+        return new Response("Halaman tidak tersedia saat offline.", {
+          status: 503,
+          headers: {
+            "Content-Type": "text/plain; charset=utf-8"
+          }
+        });
+      }
+    })()
   );
 });

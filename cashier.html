@@ -294,7 +294,8 @@ function changeQty(id, amount) {
   renderCart();
 }
 
-function checkout() {
+
+async function checkout() {
   if (busy || !cart.length) return;
 
   const total = cartTotal();
@@ -302,8 +303,7 @@ function checkout() {
     document.getElementById("payment").value
   );
 
-  if (!Number.isSafeInteger(payment) ||
-      payment < total) {
+  if (!Number.isSafeInteger(payment) || payment < total) {
     alert("Uang pembayaran tidak mencukupi.");
     return;
   }
@@ -312,13 +312,15 @@ function checkout() {
   renderCart();
 
   const tx = db.transaction(
-    ["products", "transactions"], "readwrite"
+    ["products", "transactions"],
+    "readwrite"
   );
 
   const productStore = tx.objectStore("products");
   const transactionStore = tx.objectStore("transactions");
 
-  const soldItems = cart.map(item => ({...item}));
+  const soldItems = cart.map(item => ({ ...item }));
+
   let failed = false;
 
   soldItems.forEach(item => {
@@ -336,6 +338,11 @@ function checkout() {
       product.stock = Number(product.stock) - item.qty;
       productStore.put(product);
     };
+
+    req.onerror = () => {
+      failed = true;
+      tx.abort();
+    };
   });
 
   const transaction = {
@@ -346,38 +353,41 @@ function checkout() {
     change: payment - total
   };
 
-  transactionStore.add(transaction);
-  const checkRequest = db.transaction(
-  "transactions",
-  "readonly"
-).objectStore("transactions").getAll();
+  const addRequest = transactionStore.add(transaction);
 
-checkRequest.onsuccess = () => {
-  console.log("ISI TRANSAKSI:", checkRequest.result);
-  alert("Jumlah transaksi di Kasir: " + checkRequest.result.length);
-};
+  addRequest.onerror = () => {
+    failed = true;
+  };
 
   tx.oncomplete = async () => {
     busy = false;
     cart = [];
+
     document.getElementById("payment").value = "";
-    document.getElementById("lastTransaction").textContent =
-      "Transaksi berhasil: " + money(total);
+
     products = await getProducts();
+
     renderProducts();
     renderCart();
+
+    document.getElementById("lastTransaction").textContent =
+      "Transaksi berhasil disimpan.";
+
     alert("Transaksi berhasil disimpan!");
   };
 
   tx.onabort = () => {
     busy = false;
     renderCart();
-    alert("Transaksi gagal. Stok mungkin berubah. Silakan periksa ulang.");
+
+    alert(
+      "Transaksi gagal disimpan. " +
+      (failed ? "Periksa stok atau data produk." : "Silakan coba lagi.")
+    );
   };
 
   tx.onerror = () => {
-    busy = false;
-    renderCart();
+    console.error("Database transaction error:", tx.error);
   };
 }
 

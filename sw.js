@@ -1,5 +1,5 @@
 
-const CACHE_NAME = "tokoku-v3";
+const CACHE_NAME = "tokoku-v4";
 
 const FILES_TO_CACHE = [
   "./",
@@ -10,7 +10,7 @@ const FILES_TO_CACHE = [
   "./products.html",
   "./history.html",
   "./reports.html",
-  "./restock.html"
+  "./restock.html",
   "./backup.html"
 ];
 
@@ -65,7 +65,10 @@ self.addEventListener("fetch", event => {
       try {
         const response = await fetch(request);
 
-        if (response.ok && new URL(request.url).origin === self.location.origin) {
+        if (
+          response.ok &&
+          new URL(request.url).origin === self.location.origin
+        ) {
           const copy = response.clone();
 
           caches.open(CACHE_NAME).then(cache =>
@@ -82,12 +85,15 @@ self.addEventListener("fetch", event => {
           if (fallback) return fallback;
         }
 
-        return new Response("Halaman tidak tersedia saat offline.", {
-          status: 503,
-          headers: {
-            "Content-Type": "text/plain; charset=utf-8"
+        return new Response(
+          "Halaman tidak tersedia saat offline.",
+          {
+            status: 503,
+            headers: {
+              "Content-Type": "text/plain; charset=utf-8"
+            }
           }
-        });
+        );
       }
     })()
   );

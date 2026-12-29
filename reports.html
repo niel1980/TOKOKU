@@ -4,32 +4,75 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101411">
 <title>Laporan Penjualan - TOKOKU</title>
+
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#101411;color:#f1f5f2;font-family:Arial,sans-serif;padding:18px}
-header{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+body{
+  margin:0;background:#101411;color:#f1f5f2;
+  font-family:Arial,sans-serif;padding:18px
+}
+header{
+  display:flex;justify-content:space-between;
+  align-items:center;gap:10px;flex-wrap:wrap
+}
 h2{margin:8px 0;color:#4ade80}
-button,select{background:#202a23;color:white;border:1px solid #35443a;padding:11px;border-radius:9px}
-button{cursor:pointer}
-button.primary{background:#16a34a;border:0}
+h3{margin-top:4px}
 a{color:#4ade80;text-decoration:none}
 .muted{color:#9ca9a0;font-size:13px}
-.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:18px 0}
-.card,.panel{background:#1a211c;border:1px solid #2d3930;border-radius:13px;padding:15px}
+.controls{
+  display:flex;gap:9px;flex-wrap:wrap;margin:18px 0
+}
+button,select,input{
+  background:#202a23;color:white;
+  border:1px solid #35443a;padding:11px;
+  border-radius:9px;font-size:14px
+}
+button{cursor:pointer}
+button.primary{background:#16a34a;border:0}
+.controls select{flex:1;min-width:140px}
+.dates{
+  display:grid;grid-template-columns:1fr 1fr;
+  gap:10px;margin-bottom:12px
+}
+.dates label{font-size:12px;color:#aab6ad}
+.dates input{width:100%;margin-top:6px}
+.grid{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:12px;margin:18px 0
+}
+.card,.panel{
+  background:#1a211c;border:1px solid #2d3930;
+  border-radius:13px;padding:15px
+}
 .card small{color:#aab6ad}
-.card strong{display:block;font-size:21px;margin-top:9px;overflow-wrap:anywhere}
+.card strong{
+  display:block;font-size:20px;
+  margin-top:9px;overflow-wrap:anywhere
+}
 .panel{margin:14px 0;overflow-x:auto}
-h3{margin-top:4px}
 table{width:100%;border-collapse:collapse;min-width:480px;font-size:13px}
-th,td{text-align:left;padding:11px 8px;border-bottom:1px solid #344038}
+th,td{
+  text-align:left;padding:11px 8px;
+  border-bottom:1px solid #344038
+}
 th{color:#86efac}
-.controls{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
-.controls select{flex:1;min-width:130px}
-.notice{background:#292719;color:#facc15;padding:12px;border-radius:9px;font-size:13px;line-height:1.5}
-@media(min-width:650px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.notice{
+  background:#292719;color:#facc15;
+  padding:12px;border-radius:9px;
+  font-size:13px;line-height:1.5
+}
+@media(min-width:650px){
+  .grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:380px){
+  body{padding:12px}
+  .dates{grid-template-columns:1fr}
+}
 </style>
 </head>
+
 <body>
 
 <header>
@@ -46,8 +89,23 @@ th{color:#86efac}
     <option value="week">7 hari terakhir</option>
     <option value="month">Bulan ini</option>
     <option value="all">Semua transaksi</option>
+    <option value="custom">Pilih tanggal sendiri</option>
   </select>
   <button class="primary" onclick="loadReport()">Tampilkan</button>
+</div>
+
+<div class="dates">
+  <label>
+    Tanggal mulai
+    <input type="date" id="startDate">
+  </label>
+  <label>
+    Tanggal akhir
+    <input type="date" id="endDate">
+  </label>
+</div>
+
+<div class="controls">
   <button onclick="exportCSV()">📥 Ekspor Excel (CSV)</button>
 </div>
 
@@ -56,31 +114,42 @@ th{color:#86efac}
     <small>Total omzet</small>
     <strong id="revenue">Rp0</strong>
   </div>
+
+  <div class="card">
+    <small>Total modal barang</small>
+    <strong id="capital">Rp0</strong>
+  </div>
+
+  <div class="card">
+    <small>Keuntungan</small>
+    <strong id="profit">Rp0</strong>
+  </div>
+
   <div class="card">
     <small>Jumlah transaksi</small>
     <strong id="count">0</strong>
   </div>
-  <div class="card">
-    <small>Estimasi keuntungan</small>
-    <strong id="profit">Rp0</strong>
-  </div>
+
   <div class="card">
     <small>Produk terjual</small>
     <strong id="sold">0</strong>
   </div>
 </div>
 
-<div class="notice">
-  Keuntungan transaksi baru dihitung berdasarkan harga beli
-  yang tersimpan saat checkout. Transaksi lama yang belum
-  memiliki data harga beli menggunakan harga beli produk
-  saat ini sebagai estimasi.
+<div class="notice" id="profitNotice">
+  Memeriksa data keuntungan...
 </div>
-  
+
 <div class="panel">
   <h3>🏆 Produk paling laris</h3>
   <table>
-    <thead><tr><th>Produk</th><th>Terjual</th><th>Omzet</th></tr></thead>
+    <thead>
+      <tr>
+        <th>Produk</th>
+        <th>Terjual</th>
+        <th>Omzet</th>
+      </tr>
+    </thead>
     <tbody id="bestSelling">
       <tr><td colspan="3">Memuat data...</td></tr>
     </tbody>
@@ -90,7 +159,14 @@ th{color:#86efac}
 <div class="panel">
   <h3>📋 Rincian transaksi</h3>
   <table>
-    <thead><tr><th>ID</th><th>Tanggal</th><th>Item</th><th>Total</th></tr></thead>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Tanggal</th>
+        <th>Item</th>
+        <th>Total</th>
+      </tr>
+    </thead>
     <tbody id="transactionList">
       <tr><td colspan="4">Memuat data...</td></tr>
     </tbody>
@@ -100,6 +176,7 @@ th{color:#86efac}
 <script>
 const DB_NAME = "TOKOKU_DB";
 const DB_VERSION = 2;
+
 let db;
 let reportTransactions = [];
 let productMap = new Map();
@@ -107,9 +184,60 @@ let productMap = new Map();
 const rupiah = value =>
   "Rp" + Number(value || 0).toLocaleString("id-ID");
 
+function localDateString(date){
+  const year = date.getFullYear();
+  const month = String(date.getMonth()+1).padStart(2,"0");
+  const day = String(date.getDate()).padStart(2,"0");
+
+  return `${year}-${month}-${day}`;
+}
+
+function setPeriodDates(){
+  const period = document.getElementById("period").value;
+  const now = new Date();
+
+  let start = new Date(now);
+  let end = new Date(now);
+
+  if(period === "week"){
+    start.setDate(start.getDate()-6);
+  }
+
+  if(period === "month"){
+    start = new Date(now.getFullYear(),now.getMonth(),1);
+  }
+
+  if(period === "all"){
+    document.getElementById("startDate").value = "";
+    document.getElementById("endDate").value = "";
+    return;
+  }
+
+  if(period === "custom") return;
+
+  document.getElementById("startDate").value =
+    localDateString(start);
+
+  document.getElementById("endDate").value =
+    localDateString(end);
+}
+
+document.getElementById("period").addEventListener("change",()=>{
+  setPeriodDates();
+});
+
+document.getElementById("startDate").addEventListener("change",()=>{
+  document.getElementById("period").value = "custom";
+});
+
+document.getElementById("endDate").addEventListener("change",()=>{
+  document.getElementById("period").value = "custom";
+});
+
 function openDB(){
   return new Promise((resolve,reject)=>{
     const request = indexedDB.open(DB_NAME,DB_VERSION);
+
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
@@ -119,57 +247,86 @@ function getAll(storeName){
   return new Promise((resolve,reject)=>{
     const tx = db.transaction(storeName,"readonly");
     const request = tx.objectStore(storeName).getAll();
+
     request.onsuccess = () => resolve(request.result || []);
     request.onerror = () => reject(request.error);
   });
 }
 
-function startOfDay(date){
-  return new Date(date.getFullYear(),date.getMonth(),date.getDate());
-}
-
 function filterTransactions(transactions){
-  const period = document.getElementById("period").value;
-  const now = new Date();
-  const today = startOfDay(now);
+  const startValue = document.getElementById("startDate").value;
+  const endValue = document.getElementById("endDate").value;
+
+  if(startValue && endValue && startValue > endValue){
+    throw new Error("Tanggal mulai tidak boleh melebihi tanggal akhir.");
+  }
+
+  const start = startValue
+    ? new Date(startValue+"T00:00:00")
+    : null;
+
+  const end = endValue
+    ? new Date(endValue+"T00:00:00")
+    : null;
+
+  if(end) end.setDate(end.getDate()+1);
 
   return transactions.filter(t=>{
     const date = new Date(t.date);
-    if(Number.isNaN(date.getTime())) return false;
 
-    if(period === "today") return date >= today;
-    if(period === "week"){
-      const start = new Date(today);
-      start.setDate(start.getDate()-6);
-      return date >= start;
-    }
-    if(period === "month"){
-      const start = new Date(now.getFullYear(),now.getMonth(),1);
-      return date >= start;
-    }
+    if(Number.isNaN(date.getTime())) return false;
+    if(start && date < start) return false;
+    if(end && date >= end) return false;
+
     return true;
   });
 }
 
-function calculateProfit(item){
-  const product = productMap.get(String(item.id));
-
+function getCost(item){
   const hasSavedBuyPrice =
     item.buyPrice !== undefined &&
     item.buyPrice !== null;
 
-  const buyPrice = hasSavedBuyPrice
-    ? Number(item.buyPrice)
-    : Number(product?.buy || 0);
+  if(hasSavedBuyPrice){
+    return {
+      price:Number(item.buyPrice),
+      estimated:false
+    };
+  }
+
+  const product = productMap.get(String(item.id));
+
+  return {
+    price:Number(product?.buy || 0),
+    estimated:true
+  };
+}
+
+function calculateProfit(item){
+  const cost = getCost(item);
 
   return (
-    Number(item.price || 0) - buyPrice
-  ) * Number(item.qty || 0);
+    Number(item.price || 0)-cost.price
+  )*Number(item.qty || 0);
 }
+
+function escapeHTML(value){
+  return String(value).replace(/[&<>"']/g,c=>({
+    "&":"&amp;",
+    "<":"&lt;",
+    ">":"&gt;",
+    '"':"&quot;",
+    "'":"&#39;"
+  }[c]));
+}
+
 function renderReport(transactions){
   let revenue = 0;
+  let capital = 0;
   let profit = 0;
   let sold = 0;
+  let estimatedItems = 0;
+
   const products = new Map();
 
   transactions.forEach(t=>{
@@ -178,10 +335,18 @@ function renderReport(transactions){
     (t.items || []).forEach(item=>{
       const qty = Number(item.qty || 0);
       const price = Number(item.price || 0);
+      const cost = getCost(item);
+
       sold += qty;
-      profit += calculateProfit(item);
+      capital += cost.price*qty;
+      profit += (price-cost.price)*qty;
+
+      if(cost.estimated){
+        estimatedItems++;
+      }
 
       const key = String(item.id ?? item.name);
+
       const old = products.get(key) || {
         name:item.name || "Produk",
         qty:0,
@@ -190,14 +355,36 @@ function renderReport(transactions){
 
       old.qty += qty;
       old.revenue += price*qty;
+
       products.set(key,old);
     });
   });
 
-  document.getElementById("revenue").textContent = rupiah(revenue);
-  document.getElementById("count").textContent = transactions.length;
-  document.getElementById("profit").textContent = rupiah(profit);
-  document.getElementById("sold").textContent = sold;
+  document.getElementById("revenue").textContent =
+    rupiah(revenue);
+
+  document.getElementById("capital").textContent =
+    rupiah(capital);
+
+  document.getElementById("profit").textContent =
+    rupiah(profit);
+
+  document.getElementById("count").textContent =
+    transactions.length.toLocaleString("id-ID");
+
+  document.getElementById("sold").textContent =
+    sold.toLocaleString("id-ID");
+
+  const notice = document.getElementById("profitNotice");
+
+  if(estimatedItems > 0){
+    notice.textContent =
+      "⚠️ Ada "+estimatedItems+
+      " detail barang dari transaksi lama yang masih menggunakan harga beli produk saat ini sebagai estimasi. Keuntungan transaksi baru menggunakan harga beli saat checkout.";
+  }else{
+    notice.textContent =
+      "✓ Semua detail barang dalam periode ini memiliki harga beli yang tersimpan saat checkout. Perhitungan keuntungan menggunakan data tersebut.";
+  }
 
   const best = [...products.values()]
     .sort((a,b)=>b.qty-a.qty)
@@ -213,23 +400,22 @@ function renderReport(transactions){
     `).join("") :
     '<tr><td colspan="3">Belum ada penjualan.</td></tr>';
 
+  const sorted = [...transactions].sort(
+    (a,b)=>new Date(b.date)-new Date(a.date)
+  );
+
   document.getElementById("transactionList").innerHTML =
-    transactions.length ? [...transactions].reverse().map(t=>`
+    sorted.length ? sorted.map(t=>`
       <tr>
-        <td>#${t.id ?? "-"}</td>
+        <td>#${escapeHTML(t.id ?? "-")}</td>
         <td>${new Date(t.date).toLocaleString("id-ID")}</td>
-        <td>${(t.items || []).reduce((n,i)=>n+Number(i.qty||0),0)} item</td>
+        <td>${(t.items || []).reduce(
+          (n,i)=>n+Number(i.qty||0),0
+        )} item</td>
         <td>${rupiah(t.total)}</td>
       </tr>
     `).join("") :
     '<tr><td colspan="4">Belum ada transaksi.</td></tr>';
-}
-
-function escapeHTML(value){
-  return String(value).replace(/[&<>"']/g,c=>({
-    "&":"&amp;","<":"&lt;",">":"&gt;",
-    '"':"&quot;","'":"&#39;"
-  }[c]));
 }
 
 async function loadReport(){
@@ -246,10 +432,12 @@ async function loadReport(){
     );
 
     reportTransactions = filterTransactions(transactions);
+
     renderReport(reportTransactions);
+
   }catch(error){
     console.error(error);
-    alert("Gagal membaca laporan. Periksa database TOKOKU.");
+    alert(error.message || "Gagal membaca laporan.");
   }
 }
 
@@ -260,13 +448,25 @@ function exportCSV(){
   }
 
   const rows = [
-    ["ID Transaksi","Tanggal","Produk","Jumlah","Harga Jual","Omzet","Estimasi Keuntungan"]
+    [
+      "ID Transaksi",
+      "Tanggal",
+      "Produk",
+      "Jumlah",
+      "Harga Jual",
+      "Harga Beli",
+      "Omzet",
+      "Modal",
+      "Keuntungan",
+      "Status Harga Beli"
+    ]
   ];
 
   reportTransactions.forEach(t=>{
     (t.items || []).forEach(item=>{
       const qty = Number(item.qty || 0);
       const price = Number(item.price || 0);
+      const cost = getCost(item);
 
       rows.push([
         t.id ?? "",
@@ -274,28 +474,42 @@ function exportCSV(){
         item.name || "",
         qty,
         price,
+        cost.price,
         price*qty,
-        calculateProfit(item)
+        cost.price*qty,
+        (price-cost.price)*qty,
+        cost.estimated ? "Estimasi" : "Tersimpan saat checkout"
       ]);
     });
   });
 
   const csv = "\uFEFF" + rows.map(row=>
-    row.map(value=>'"'+String(value).replace(/"/g,'""')+'"').join(";")
+    row.map(value=>
+      '"'+String(value).replace(/"/g,'""')+'"'
+    ).join(";")
   ).join("\n");
 
-  const blob = new Blob([csv],{type:"text/csv;charset=utf-8;"});
+  const blob = new Blob([csv],{
+    type:"text/csv;charset=utf-8;"
+  });
+
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
 
   link.href = url;
   link.download = "laporan-tokoku.csv";
-  link.click();
 
-  URL.revokeObjectURL(url);
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 
+// Mulai dengan laporan hari ini.
+setPeriodDates();
 loadReport();
 </script>
+
 </body>
 </html>

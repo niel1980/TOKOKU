@@ -144,24 +144,49 @@
     "Rp" + Number(value || 0).toLocaleString("id-ID");
 
   function openDashboardDB(){
-    return new Promise((resolve,reject)=>{
-      const request = indexedDB.open(DB_NAME,DB_VERSION);
+  return new Promise((resolve,reject)=>{
+    const request = indexedDB.open(DB_NAME,DB_VERSION);
 
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-  }
+    request.onupgradeneeded = event => {
+      const database = event.target.result;
 
-  function readStore(db,storeName){
-    return new Promise((resolve,reject)=>{
-      const tx = db.transaction(storeName,"readonly");
-      const request = tx.objectStore(storeName).getAll();
+      if(!database.objectStoreNames.contains("products")){
+        database.createObjectStore("products",{
+          keyPath:"id",
+          autoIncrement:true
+        });
+      }
 
-      request.onsuccess = () => resolve(request.result || []);
-      request.onerror = () => reject(request.error);
-    });
-  }
+      if(!database.objectStoreNames.contains("transactions")){
+        database.createObjectStore("transactions",{
+          keyPath:"id",
+          autoIncrement:true
+        });
+      }
 
+      if(!database.objectStoreNames.contains("restocks")){
+        database.createObjectStore("restocks",{
+          keyPath:"id",
+          autoIncrement:true
+        });
+      }
+    };
+
+    request.onsuccess = () => {
+      const database = request.result;
+
+      database.onversionchange = () => database.close();
+
+      resolve(database);
+    };
+
+    request.onerror = () => reject(request.error);
+
+    request.onblocked = () => {
+      reject(new Error("Tutup semua tab TOKOKU lainnya."));
+    };
+  });
+}
   function escapeHTML(value){
     return String(value).replace(/[&<>"']/g,c=>({
       "&":"&amp;",

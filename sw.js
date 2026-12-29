@@ -4,7 +4,7 @@ const CACHE_NAME = "tokoku-v1";
 const FILES_TO_CACHE = [
   "./",
   "./index.html",
-  "./styles.css",
+  "./Styles.css",
   "./app.js",
   "./manifest.json"
 ];

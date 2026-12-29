@@ -6,27 +6,27 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101815">
   <meta name="description" content="TOKOKU - Aplikasi penjualan toko">
-  <title>TOKOKU | Sistem Penjualan Toko</title>
-  <link rel="manifest" href="Manifest.json">
-  <link rel="stylesheet" href="Styles.css">
-  <link rel="manifest" href="./Manifest.json">
-<meta name="theme-color" content="#101815">
+  <title>TOKOKU | Dashboard</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
   <div class="app">
     <aside class="sidebar">
       <h2>🟢 TOKOKU</h2>
       <p class="subtitle">STORE MANAGEMENT</p>
+
       <nav>
-        <a class="active" href="#">▦ Dashboard</a>
+        <a class="active" href="./index.html">▦ Dashboard</a>
         <a href="./cashier.html">🛒 Kasir</a>
         <a href="./history.html">📋 Riwayat Transaksi</a>
         <a href="./reports.html">📊 Laporan Penjualan</a>
         <a href="./products.html">📦 Produk</a>
         <a href="#">▥ Stok Barang</a>
-        <a href="#">▧ Laporan</a>
+        <a href="./reports.html">▧ Laporan</a>
         <a href="#">⚙ Pengaturan</a>
       </nav>
+
       <small>TOKOKU v0.1.0</small>
     </aside>
 
@@ -47,38 +47,172 @@
 
       <section class="stats">
         <article>
-          <span>Penjualan Hari Ini</span>
-          <h2>Rp0</h2>
+          <span>💰 Penjualan Hari Ini</span>
+          <h2 id="todaySales">Memuat...</h2>
         </article>
+
         <article>
-          <span>Jumlah Transaksi</span>
-          <h2>0</h2>
+          <span>🧾 Jumlah Transaksi</span>
+          <h2 id="todayTransactions">Memuat...</h2>
         </article>
+
         <article>
-          <span>Total Produk</span>
-          <h2>0</h2>
-        </article>
-        <article>
-          <span>Menunggu Sinkronisasi</span>
-          <h2>0</h2>
+          <span>📦 Total Produk</span>
+          <h2 id="totalProducts">Memuat...</h2>
         </article>
       </section>
 
       <section class="activity">
         <h3>Aktivitas Terbaru</h3>
-        <p>Belum ada transaksi.</p>
+        <div id="recentActivity">
+          <p>Memuat aktivitas...</p>
+        </div>
       </section>
     </main>
   </div>
-  <script src="app.js"></script>
+
+  <script src="./app.js"></script>
+
   <script>
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js")
-      .then(() => console.log("TOKOKU siap digunakan"))
-      .catch(error => console.error("Service Worker gagal:", error));
-  });
-}
-</script>
+  const DB_NAME = "TOKOKU_DB";
+  const DB_VERSION = 2;
+
+  const rupiah = value =>
+    "Rp" + Number(value || 0).toLocaleString("id-ID");
+
+  function openDashboardDB(){
+    return new Promise((resolve,reject)=>{
+      const request = indexedDB.open(DB_NAME,DB_VERSION);
+
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+  }
+
+  function readStore(db,storeName){
+    return new Promise((resolve,reject)=>{
+      const tx = db.transaction(storeName,"readonly");
+      const request = tx.objectStore(storeName).getAll();
+
+      request.onsuccess = () => resolve(request.result || []);
+      request.onerror = () => reject(request.error);
+    });
+  }
+
+  function escapeHTML(value){
+    return String(value).replace(/[&<>"']/g,c=>({
+      "&":"&amp;",
+      "<":"&lt;",
+      ">":"&gt;",
+      '"':"&quot;",
+      "'":"&#39;"
+    }[c]));
+  }
+
+  async function loadDashboard(){
+    try{
+      const db = await openDashboardDB();
+
+      const [transactions,products] = await Promise.all([
+        readStore(db,"transactions"),
+        readStore(db,"products")
+      ]);
+
+      db.close();
+
+      const now = new Date();
+
+      const todayTransactions = transactions.filter(t=>{
+        const date = new Date(t.date);
+
+        return !Number.isNaN(date.getTime()) &&
+          date.getFullYear() === now.getFullYear() &&
+          date.getMonth() === now.getMonth() &&
+          date.getDate() === now.getDate();
+      });
+
+      const todaySales = todayTransactions.reduce(
+        (sum,t)=>sum+Number(t.total || 0),0
+      );
+
+      document.getElementById("todaySales").textContent =
+        rupiah(todaySales);
+
+      document.getElementById("todayTransactions").textContent =
+        todayTransactions.length.toLocaleString("id-ID");
+
+      document.getElementById("totalProducts").textContent =
+        products.length.toLocaleString("id-ID");
+
+      renderRecentActivity(transactions);
+
+    }catch(error){
+      console.error("Dashboard gagal membaca database:",error);
+
+      document.getElementById("todaySales").textContent = "Gagal";
+      document.getElementById("todayTransactions").textContent = "Gagal";
+      document.getElementById("totalProducts").textContent = "Gagal";
+
+      document.getElementById("recentActivity").innerHTML =
+        "<p>Gagal membaca data transaksi.</p>";
+    }
+  }
+
+  function renderRecentActivity(transactions){
+    const container = document.getElementById("recentActivity");
+
+    if(!transactions.length){
+      container.innerHTML = "<p>Belum ada transaksi.</p>";
+      return;
+    }
+
+    const recent = [...transactions]
+      .sort((a,b)=>new Date(b.date)-new Date(a.date))
+      .slice(0,5);
+
+    container.innerHTML = recent.map(t=>{
+      const date = new Date(t.date);
+
+      const itemCount = (t.items || []).reduce(
+        (sum,item)=>sum+Number(item.qty || 0),0
+      );
+
+      return `
+        <article style="
+          display:flex;
+          justify-content:space-between;
+          align-items:center;
+          gap:12px;
+          padding:12px 0;
+          border-bottom:1px solid #354038;
+          flex-wrap:wrap;
+        ">
+          <div>
+            <strong>Transaksi #${escapeHTML(t.id ?? "-")}</strong>
+            <p style="margin:5px 0;color:#9ca9a0;font-size:13px">
+              ${date.toLocaleString("id-ID")} · ${itemCount} barang
+            </p>
+          </div>
+          <strong>${rupiah(t.total)}</strong>
+        </article>
+      `;
+    }).join("");
+  }
+
+  loadDashboard();
+
+  // Perbarui ringkasan saat kembali ke dashboard.
+  window.addEventListener("pageshow",loadDashboard);
+
+  if("serviceWorker" in navigator){
+    window.addEventListener("load",()=>{
+      navigator.serviceWorker.register("./sw.js")
+        .then(()=>console.log("TOKOKU siap digunakan"))
+        .catch(error=>console.error(
+          "Service Worker gagal:",error
+        ));
+    });
+  }
+  </script>
 </body>
 </html>

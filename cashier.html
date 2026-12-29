@@ -9,61 +9,81 @@
 
 <style>
 * { box-sizing: border-box; }
+
 body {
   margin: 0;
-  padding: 18px;
+  padding: 16px;
   background: #101815;
   color: #edf5ef;
   font-family: Arial, sans-serif;
 }
-.container { max-width: 1050px; margin: auto; }
-h1 { color: #62d49a; }
-a { color: #62d49a; }
-.layout {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 15px;
+
+.container {
+  max-width: 800px;
+  margin: auto;
 }
+
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+h1 { color: #62d49a; }
+
+a { color: #62d49a; }
+
 .card {
   background: #17221d;
   border: 1px solid #2b3b32;
-  border-radius: 12px;
+  border-radius: 14px;
   padding: 16px;
-  margin-bottom: 15px;
+  margin: 16px 0;
 }
-input, select {
+
+input {
   width: 100%;
-  padding: 12px;
-  margin: 8px 0;
-  border: 1px solid #2b3b32;
-  border-radius: 7px;
+  padding: 13px;
   background: #101815;
+  border: 1px solid #2b3b32;
+  border-radius: 8px;
   color: white;
+  font-size: 15px;
+  margin: 8px 0;
 }
-button {
-  padding: 10px 13px;
-  border: 0;
-  border-radius: 7px;
-  background: #62d49a;
-  color: #101815;
-  font-weight: bold;
-  cursor: pointer;
-  margin: 3px;
-}
-button:disabled { opacity: .5; }
-.product, .cart-item {
-  padding: 12px 0;
+
+.product {
+  padding: 14px 0;
   border-bottom: 1px solid #2b3b32;
 }
-small { color: #91a397; }
-.total {
-  font-size: 24px;
+
+.product:last-child { border: none; }
+
+.product strong {
   color: #62d49a;
-  font-weight: bold;
+  font-size: 16px;
 }
-.empty { color: #91a397; text-align: center; padding: 25px; }
-@media(max-width:700px) {
-  .layout { grid-template-columns: 1fr; }
+
+.muted {
+  color: #91a397;
+  font-size: 13px;
+}
+
+.error {
+  color: #ff7777;
+  padding: 12px;
+}
+
+.empty {
+  text-align: center;
+  color: #91a397;
+  padding: 20px;
+}
+
+#productList {
+  margin-top: 10px;
 }
 </style>
 </head>
@@ -71,106 +91,84 @@ small { color: #91a397; }
 <body>
 <div class="container">
 
-<a href="./index.html">← Dashboard</a>
-<h1>🛒 Kasir TOKOKU</h1>
+<header>
+  <h1>🛒 TOKOKU KASIR</h1>
+  <a href="./index.html">← Dashboard</a>
+</header>
 
-<div class="layout">
-
-<section>
 <div class="card">
-<h3>Daftar Produk</h3>
-<input id="search" placeholder="Cari nama atau barcode...">
-<div id="productList">Memuat produk...</div>
-</div>
-</section>
-
-<section>
-<div class="card">
-<h3>Keranjang Belanja</h3>
-<div id="cartList" class="empty">Keranjang masih kosong.</div>
-<hr>
-<p>Total Belanja</p>
-<div class="total" id="total">Rp0</div>
-
-<h3>Pembayaran</h3>
-<input id="payment" type="number" min="0" placeholder="Uang pelanggan">
-<p>Kembalian: <strong id="change">Rp0</strong></p>
-
-<button id="checkout" disabled>PROSES PEMBAYARAN</button>
-<button id="clearCart">Kosongkan Keranjang</button>
+  <strong>Status Database</strong>
+  <p id="dbStatus" class="muted">Menghubungkan...</p>
 </div>
 
 <div class="card">
-<h3>Transaksi Terakhir</h3>
-<div id="lastTransaction">Belum ada transaksi.</div>
-</div>
-</section>
+  <h3>Daftar Produk</h3>
 
+  <input
+    id="search"
+    type="search"
+    placeholder="Cari nama atau barcode produk..."
+  >
+
+  <div id="productList">Memuat produk...</div>
 </div>
+
 </div>
 
 <script>
 const DB_NAME = "TOKOKU_DB";
+const DB_VERSION = 2;
+
 let db;
 let products = [];
-let cart = [];
-let busy = false;
 
 const money = value =>
-  "Rp" + Number(value).toLocaleString("id-ID");
+  "Rp" + Number(value || 0).toLocaleString("id-ID");
 
 function openDB() {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, 2);
+    const request = indexedDB.open(DB_NAME, DB_VERSION);
 
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
-
-    request.onupgradeneeded = () => {
-      const database = request.result;
-
-      if (!database.objectStoreNames.contains("products")) {
-        database.createObjectStore("products", {
-          keyPath: "id",
-          autoIncrement: true
-        });
-      }
-
-      if (!database.objectStoreNames.contains("transactions")) {
-        database.createObjectStore("transactions", {
-          keyPath: "id",
-          autoIncrement: true
-        });
-      }
-    };
   });
 }
 
 function getProducts() {
   return new Promise((resolve, reject) => {
-    const tx = db.transaction("products", "readonly");
-    const req = tx.objectStore("products").getAll();
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+    try {
+      const tx = db.transaction("products", "readonly");
+      const request = tx.objectStore("products").getAll();
+
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    } catch (error) {
+      reject(error);
+    }
   });
 }
 
 function renderProducts() {
-  const query = document.getElementById("search")
-    .value.toLowerCase();
-
   const list = document.getElementById("productList");
-  list.innerHTML = "";
+  const query = document.getElementById("search")
+    .value.trim().toLowerCase();
 
   const filtered = products.filter(p =>
-    p.name.toLowerCase().includes(query) ||
+    String(p.name || "").toLowerCase().includes(query) ||
     String(p.barcode || "").toLowerCase().includes(query)
   );
 
+  list.innerHTML = "";
+
   if (!filtered.length) {
-    list.textContent = "Produk tidak ditemukan.";
+    list.className = "empty";
+    list.textContent = products.length
+      ? "Produk tidak ditemukan."
+      : "Belum ada produk.";
     return;
   }
+
+  list.className = "";
 
   filtered.forEach(p => {
     const item = document.createElement("div");
@@ -179,219 +177,54 @@ function renderProducts() {
     const name = document.createElement("strong");
     name.textContent = p.name;
 
-    const detail = document.createElement("small");
-    detail.textContent =
-      money(p.sell) + " | Stok: " + p.stock;
+    const price = document.createElement("p");
+    price.textContent = money(p.sell);
 
-    const add = document.createElement("button");
-    add.textContent = "Tambah";
-    add.disabled = Number(p.stock) <= 0;
-    add.onclick = () => addToCart(p.id);
+    const stock = document.createElement("span");
+    stock.className = "muted";
+    stock.textContent = "Stok: " + p.stock;
 
-    item.append(name, document.createElement("br"),
-      detail, document.createElement("br"), add);
-
+    item.append(name, price, stock);
     list.appendChild(item);
   });
 }
 
-function addToCart(id) {
-  const product = products.find(p => p.id === id);
-  if (!product || product.stock <= 0) return;
+document.getElementById("search")
+  .addEventListener("input", renderProducts);
 
-  const existing = cart.find(item => item.id === id);
+async function init() {
+  const status = document.getElementById("dbStatus");
 
-  if (existing) {
-    if (existing.qty >= product.stock) {
-      alert("Stok tidak mencukupi.");
-      return;
+  try {
+    db = await openDB();
+
+    if (!db.objectStoreNames.contains("products")) {
+      throw new Error("Tabel produk tidak ditemukan.");
     }
-    existing.qty++;
-  } else {
-    cart.push({
-      id: product.id,
-      name: product.name,
-      price: Number(product.sell),
-      qty: 1
-    });
-  }
 
-  renderCart();
+    products = await getProducts();
+
+    status.textContent =
+      "Terhubung • " + products.length + " produk ditemukan";
+
+    status.style.color = "#62d49a";
+
+    renderProducts();
+
+  } catch (error) {
+    console.error(error);
+
+    status.textContent = "Gagal terhubung: " + error.message;
+    status.style.color = "#ff7777";
+
+    document.getElementById("productList").textContent =
+      "Produk gagal dimuat.";
+  }
 }
 
-function cartTotal() {
-  return cart.reduce((sum, item) =>
-    sum + item.price * item.qty, 0);
-}
-
-function renderCart() {
-  const list = document.getElementById("cartList");
-  list.innerHTML = "";
-
-  if (!cart.length) {
-    list.textContent = "Keranjang masih kosong.";
-    list.className = "empty";
-  } else {
-    list.className = "";
-
-    cart.forEach(item => {
-      const row = document.createElement("div");
-      row.className = "cart-item";
-
-      const title = document.createElement("strong");
-      title.textContent = item.name;
-
-      const detail = document.createElement("p");
-      detail.textContent =
-        item.qty + " × " + money(item.price);
-
-      const minus = document.createElement("button");
-      minus.textContent = "−";
-      minus.onclick = () => changeQty(item.id, -1);
-
-      const plus = document.createElement("button");
-      plus.textContent = "+";
-      plus.onclick = () => changeQty(item.id, 1);
-
-      row.append(title, detail, minus, plus);
-      list.appendChild(row);
-    });
-  }
-
-  const total = cartTotal();
-  document.getElementById("total").textContent = money(total);
-
-  const payment = Number(
-    document.getElementById("payment").value
-  ) || 0;
-
-  document.getElementById("change").textContent =
-    money(Math.max(0, payment - total));
-
-  document.getElementById("checkout").disabled =
-    !cart.length || payment < total || busy;
-}
-
-function changeQty(id, amount) {
-  const item = cart.find(p => p.id === id);
-  const product = products.find(p => p.id === id);
-
-  if (!item || !product) return;
-
-  const next = item.qty + amount;
-
-  if (next > product.stock) {
-    alert("Stok tidak mencukupi.");
-    return;
-  }
-
-  if (next <= 0) {
-    cart = cart.filter(p => p.id !== id);
-  } else {
-    item.qty = next;
-  }
-
-  renderCart();
-}
-
-
-async function checkout() {
-  if (busy || !cart.length) return;
-
-  const total = cartTotal();
-  const payment = Number(
-    document.getElementById("payment").value
-  );
-
-  if (!Number.isSafeInteger(payment) || payment < total) {
-    alert("Uang pembayaran tidak mencukupi.");
-    return;
-  }
-
-  busy = true;
-  renderCart();
-
-  const tx = db.transaction(
-    ["products", "transactions"],
-    "readwrite"
-  );
-
-  const productStore = tx.objectStore("products");
-  const transactionStore = tx.objectStore("transactions");
-
-  const soldItems = cart.map(item => ({ ...item }));
-
-  let failed = false;
-
-  soldItems.forEach(item => {
-    const req = productStore.get(item.id);
-
-    req.onsuccess = () => {
-      const product = req.result;
-
-      if (!product || Number(product.stock) < item.qty) {
-        failed = true;
-        tx.abort();
-        return;
-      }
-
-      product.stock = Number(product.stock) - item.qty;
-      productStore.put(product);
-    };
-
-    req.onerror = () => {
-      failed = true;
-      tx.abort();
-    };
-  });
-
-  const transaction = {
-    date: new Date().toISOString(),
-    items: soldItems,
-    total,
-    payment,
-    change: payment - total
-  };
-
-  const addRequest = transactionStore.add(transaction);
-
-  addRequest.onerror = () => {
-    failed = true;
-  };
-
-  tx.oncomplete = async () => {
-  busy = false;
-  cart = [];
-
-  document.getElementById("payment").value = "";
-
-  products = await getProducts();
-  renderProducts();
-  renderCart();
-
-  const checkTx = db.transaction(
-    "transactions",
-    "readonly"
-  );
-
-  const request = checkTx
-    .objectStore("transactions")
-    .getAll();
-
-  request.onsuccess = () => {
-    alert(
-      "Transaksi berhasil.\n" +
-      "Jumlah catatan penjualan: " +
-      request.result.length
-    );
-
-    console.log("DATA PENJUALAN:", request.result);
-  };
-
-  request.onerror = () => {
-    alert("Gagal membaca transaksi: " + request.error);
-  };
-};
+init();
 </script>
+
 </body>
 </html>
+

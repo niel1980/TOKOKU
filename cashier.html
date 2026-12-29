@@ -126,32 +126,126 @@ const money = value =>
   "Rp" + Number(value || 0).toLocaleString("id-ID");
 
 function openDB() {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, DB_VERSION);
 
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101815">
+<title>Kasir | TOKOKU</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:16px;background:#101815;color:#edf5ef;font-family:Arial,sans-serif}
+.container{max-width:900px;margin:auto}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+h1{color:#62d49a}
+a{color:#62d49a}
+.card{background:#17221d;border:1px solid #2b3b32;border-radius:14px;padding:16px;margin:16px 0}
+input{width:100%;padding:13px;background:#101815;border:1px solid #2b3b32;border-radius:8px;color:white;font-size:15px;margin:8px 0}
+button{border:0;border-radius:8px;padding:10px 14px;background:#62d49a;color:#102018;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.5;cursor:not-allowed}
+.product,.cart-item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid #2b3b32}
+.product:last-child,.cart-item:last-child{border:0}
+.product strong{color:#62d49a}
+.muted{color:#91a397;font-size:13px}
+.price{font-weight:bold;margin:5px 0}
+.actions{display:flex;align-items:center;gap:7px;flex-shrink:0}
+.actions button{min-width:38px}
+.danger{background:#542b2b;color:#ffdede}
+.total{font-size:20px;color:#62d49a;font-weight:bold}
+.empty{text-align:center;color:#91a397;padding:20px}
+.message{padding:12px;border-radius:8px;margin-top:10px;display:none}
+.success{display:block;background:#173b2a;color:#8df0b4}
+.error{display:block;background:#442525;color:#ffaaaa}
+.payment-row{margin:12px 0}
+@media(max-width:480px){body{padding:10px}.card{padding:13px}.product,.cart-item{align-items:flex-start}.actions{gap:5px}.product button{padding:9px}}
+</style>
+</head>
+<body>
+<div class="container">
+<header>
+  <h1>🛒 TOKOKU KASIR</h1>
+  <a href="./index.html">← Dashboard</a>
+</header>
+
+<div class="card">
+  <strong>Status Database</strong>
+  <p id="dbStatus" class="muted">Menghubungkan...</p>
+</div>
+
+<div class="card">
+  <h3>Daftar Produk</h3>
+  <input id="search" type="search" placeholder="Cari nama atau barcode produk...">
+  <div id="productList">Memuat produk...</div>
+</div>
+
+<div class="card">
+  <h3>🧺 Keranjang Belanja</h3>
+  <div id="cartList" class="empty">Keranjang masih kosong.</div>
+  <hr style="border-color:#2b3b32">
+  <p>Total Belanja</p>
+  <div id="cartTotal" class="total">Rp0</div>
+
+  <div class="payment-row">
+    <label for="payment">Uang diterima (Rp)</label>
+    <input id="payment" type="number" min="0" inputmode="numeric" placeholder="Masukkan jumlah pembayaran">
+  </div>
+  <p>Kembalian: <strong id="change">Rp0</strong></p>
+  <button id="payButton" style="width:100%;padding:14px" disabled>BAYAR SEKARANG</button>
+  <div id="message" class="message"></div>
+</div>
+</div>
+
+<script>
+const DB_NAME = "TOKOKU_DB";
+const DB_VERSION = 2;
+
+let db;
+let products = [];
+let cart = [];
+let busy = false;
+
+const $ = id => document.getElementById(id);
+const money = value => "Rp" + Number(value || 0).toLocaleString("id-ID");
+
+function openDB(){
+  return new Promise((resolve,reject)=>{
+    const request = indexedDB.open(DB_NAME,DB_VERSION);
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
 }
 
-function getProducts() {
-  return new Promise((resolve, reject) => {
-    try {
-      const tx = db.transaction("products", "readonly");
-      const request = tx.objectStore("products").getAll();
-
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    } catch (error) {
-      reject(error);
-    }
+function getProducts(){
+  return new Promise((resolve,reject)=>{
+    const tx = db.transaction("products","readonly");
+    const request = tx.objectStore("products").getAll();
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
   });
 }
 
-function renderProducts() {
-  const list = document.getElementById("productList");
-  const query = document.getElementById("search")
-    .value.trim().toLowerCase();
+async function refreshProducts(){
+  products = await getProducts();
+  renderProducts();
+  renderCart();
+}
+
+function showMessage(text,type){
+  const box = $("message");
+  box.textContent = text;
+  box.className = "message " + type;
+}
+
+function clearMessage(){
+  $("message").textContent = "";
+  $("message").className = "message";
+}
+
+function renderProducts(){
+  const list = $("productList");
+  const query = $("search").value.trim().toLowerCase();
 
   const filtered = products.filter(p =>
     String(p.name || "").toLowerCase().includes(query) ||
@@ -160,71 +254,293 @@ function renderProducts() {
 
   list.innerHTML = "";
 
-  if (!filtered.length) {
+  if(!filtered.length){
     list.className = "empty";
-    list.textContent = products.length
-      ? "Produk tidak ditemukan."
-      : "Belum ada produk.";
+    list.textContent = products.length ? "Produk tidak ditemukan." : "Belum ada produk.";
     return;
   }
 
   list.className = "";
 
-  filtered.forEach(p => {
+  filtered.forEach(p=>{
     const item = document.createElement("div");
     item.className = "product";
 
+    const info = document.createElement("div");
     const name = document.createElement("strong");
-    name.textContent = p.name;
+    name.textContent = p.name || "Tanpa nama";
 
-    const price = document.createElement("p");
+    const price = document.createElement("div");
+    price.className = "price";
     price.textContent = money(p.sell);
 
     const stock = document.createElement("span");
     stock.className = "muted";
-    stock.textContent = "Stok: " + p.stock;
+    stock.textContent = "Stok: " + Number(p.stock || 0);
 
-    item.append(name, price, stock);
+    info.append(name,price,stock);
+
+    const add = document.createElement("button");
+    add.textContent = "＋ Tambah";
+    add.disabled = busy || Number(p.stock || 0) <= 0;
+    add.addEventListener("click",()=>addToCart(p.id));
+
+    item.append(info,add);
     list.appendChild(item);
   });
 }
 
-document.getElementById("search")
-  .addEventListener("input", renderProducts);
+function addToCart(id){
+  if(busy) return;
 
-async function init() {
-  const status = document.getElementById("dbStatus");
+  const product = products.find(p=>p.id === id);
+  if(!product) return;
 
-  try {
+  const existing = cart.find(item=>item.id === id);
+  const currentQty = existing ? existing.qty : 0;
+
+  if(currentQty >= Number(product.stock || 0)){
+    showMessage("Jumlah melebihi stok yang tersedia.","error");
+    return;
+  }
+
+  if(existing){
+    existing.qty++;
+  }else{
+    cart.push({
+      id:product.id,
+      name:product.name,
+      price:Number(product.sell || 0),
+      qty:1
+    });
+  }
+
+  clearMessage();
+  renderCart();
+}
+
+function changeQty(id,amount){
+  if(busy) return;
+
+  const item = cart.find(x=>x.id === id);
+  const product = products.find(x=>x.id === id);
+  if(!item || !product) return;
+
+  const next = item.qty + amount;
+
+  if(next <= 0){
+    cart = cart.filter(x=>x.id !== id);
+  }else if(next > Number(product.stock || 0)){
+    showMessage("Jumlah melebihi stok yang tersedia.","error");
+    return;
+  }else{
+    item.qty = next;
+  }
+
+  clearMessage();
+  renderCart();
+}
+
+function cartTotal(){
+  return cart.reduce((sum,item)=>sum + item.price * item.qty,0);
+}
+
+function renderCart(){
+  const list = $("cartList");
+  list.innerHTML = "";
+
+  if(!cart.length){
+    list.className = "empty";
+    list.textContent = "Keranjang masih kosong.";
+  }else{
+    list.className = "";
+
+    cart.forEach(item=>{
+      const row = document.createElement("div");
+      row.className = "cart-item";
+
+      const info = document.createElement("div");
+      const name = document.createElement("strong");
+      name.textContent = item.name;
+
+      const detail = document.createElement("div");
+      detail.className = "muted";
+      detail.textContent = money(item.price) + " × " + item.qty + " = " + money(item.price * item.qty);
+
+      info.append(name,detail);
+
+      const actions = document.createElement("div");
+      actions.className = "actions";
+
+      const minus = document.createElement("button");
+      minus.textContent = "−";
+      minus.disabled = busy;
+      minus.addEventListener("click",()=>changeQty(item.id,-1));
+
+      const qty = document.createElement("strong");
+      qty.textContent = item.qty;
+
+      const plus = document.createElement("button");
+      plus.textContent = "+";
+      plus.disabled = busy;
+      plus.addEventListener("click",()=>changeQty(item.id,1));
+
+      const remove = document.createElement("button");
+      remove.textContent = "✕";
+      remove.className = "danger";
+      remove.disabled = busy;
+      remove.addEventListener("click",()=>{
+        cart = cart.filter(x=>x.id !== item.id);
+        renderCart();
+      });
+
+      actions.append(minus,qty,plus,remove);
+      row.append(info,actions);
+      list.appendChild(row);
+    });
+  }
+
+  const total = cartTotal();
+  $("cartTotal").textContent = money(total);
+  updateChange();
+  $("payButton").disabled = busy || cart.length === 0;
+}
+
+function updateChange(){
+  const total = cartTotal();
+  const payment = Number($("payment").value || 0);
+  $("change").textContent = money(Math.max(0,payment-total));
+}
+
+$("payment").addEventListener("input",updateChange);
+$("search").addEventListener("input",renderProducts);
+
+async function checkout(){
+  if(busy || !cart.length) return;
+
+  const total = cartTotal();
+  const payment = Number($("payment").value);
+
+  if(!Number.isFinite(payment) || payment < total){
+    showMessage("Uang pembayaran kurang dari total belanja.","error");
+    return;
+  }
+
+  if(!Number.isInteger(payment) || payment < 0){
+    showMessage("Masukkan nominal pembayaran yang valid.","error");
+    return;
+  }
+
+  busy = true;
+  $("payButton").disabled = true;
+  $("payButton").textContent = "MEMPROSES...";
+  renderProducts();
+  renderCart();
+  clearMessage();
+
+  const soldItems = cart.map(item=>({...item}));
+  const transaction = {
+    date:new Date().toISOString(),
+    items:soldItems,
+    total:total,
+    payment:payment,
+    change:payment-total
+  };
+
+  let failureReason = "";
+
+  try{
+    const tx = db.transaction(["products","transactions"],"readwrite");
+    const productStore = tx.objectStore("products");
+    const transactionStore = tx.objectStore("transactions");
+
+    soldItems.forEach(item=>{
+      const request = productStore.get(item.id);
+
+      request.onsuccess = ()=>{
+        const product = request.result;
+
+        if(!product){
+          failureReason = "Produk " + item.name + " tidak ditemukan.";
+          tx.abort();
+          return;
+        }
+
+        if(Number(product.stock || 0) < item.qty){
+          failureReason = "Stok " + item.name + " tidak mencukupi.";
+          tx.abort();
+          return;
+        }
+
+        product.stock = Number(product.stock || 0) - item.qty;
+        productStore.put(product);
+      };
+    });
+
+    transactionStore.add(transaction);
+
+    tx.oncomplete = async ()=>{
+      cart = [];
+      $("payment").value = "";
+      busy = false;
+      $("payButton").textContent = "BAYAR SEKARANG";
+
+      try{
+        await refreshProducts();
+        showMessage("Transaksi berhasil disimpan! Kembalian: " + money(transaction.change),"success");
+      }catch(error){
+        showMessage("Transaksi tersimpan, tetapi daftar produk gagal diperbarui. Muat ulang halaman.","error");
+      }
+    };
+
+    tx.onabort = async ()=>{
+      busy = false;
+      $("payButton").textContent = "BAYAR SEKARANG";
+
+      try{ await refreshProducts(); }catch(error){}
+      renderCart();
+      $("payButton").disabled = cart.length === 0;
+      showMessage(failureReason || "Transaksi gagal: " + (tx.error?.message || "database error"),"error");
+    };
+
+    tx.onerror = ()=>{
+      console.error("Kesalahan transaksi:",tx.error);
+    };
+
+  }catch(error){
+    busy = false;
+    $("payButton").textContent = "BAYAR SEKARANG";
+    renderProducts();
+    renderCart();
+    showMessage("Gagal memproses pembayaran: " + error.message,"error");
+  }
+}
+
+$("payButton").addEventListener("click",checkout);
+
+async function init(){
+  try{
     db = await openDB();
 
-    if (!db.objectStoreNames.contains("products")) {
-      throw new Error("Tabel produk tidak ditemukan.");
+    if(!db.objectStoreNames.contains("products") ||
+       !db.objectStoreNames.contains("transactions")){
+      throw new Error("Tabel produk atau transaksi tidak ditemukan.");
     }
 
-    products = await getProducts();
+    await refreshProducts();
 
-    status.textContent =
-      "Terhubung • " + products.length + " produk ditemukan";
-
-    status.style.color = "#62d49a";
-
-    renderProducts();
-
-  } catch (error) {
+    $("dbStatus").textContent = "Terhubung • " + products.length + " produk ditemukan";
+    $("dbStatus").style.color = "#62d49a";
+  }catch(error){
     console.error(error);
-
-    status.textContent = "Gagal terhubung: " + error.message;
-    status.style.color = "#ff7777";
-
-    document.getElementById("productList").textContent =
-      "Produk gagal dimuat.";
+    $("dbStatus").textContent = "Gagal terhubung: " + error.message;
+    $("dbStatus").style.color = "#ff7777";
+    $("productList").textContent = "Produk gagal dimuat.";
   }
 }
 
 init();
 </script>
-
 </body>
 </html>
 

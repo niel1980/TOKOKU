@@ -187,6 +187,39 @@
     };
   });
 }
+    function readStore(db,storeName){
+  return new Promise((resolve,reject)=>{
+    try{
+      if(!db.objectStoreNames.contains(storeName)){
+        reject(new Error(
+          "Tabel database tidak ditemukan: " + storeName
+        ));
+        return;
+      }
+
+      const tx = db.transaction(storeName,"readonly");
+      const store = tx.objectStore(storeName);
+      const request = store.getAll();
+
+      request.onsuccess = ()=>{
+        resolve(request.result || []);
+      };
+
+      request.onerror = ()=>{
+        reject(request.error);
+      };
+
+      tx.onabort = ()=>{
+        reject(tx.error || new Error(
+          "Gagal membaca database."
+        ));
+      };
+
+    }catch(error){
+      reject(error);
+    }
+  });
+}
   function escapeHTML(value){
     return String(value).replace(/[&<>"']/g,c=>({
       "&":"&amp;",

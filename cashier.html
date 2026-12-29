@@ -347,6 +347,15 @@ function checkout() {
   };
 
   transactionStore.add(transaction);
+  const checkRequest = db.transaction(
+  "transactions",
+  "readonly"
+).objectStore("transactions").getAll();
+
+checkRequest.onsuccess = () => {
+  console.log("ISI TRANSAKSI:", checkRequest.result);
+  alert("Jumlah transaksi di Kasir: " + checkRequest.result.length);
+};
 
   tx.oncomplete = async () => {
     busy = false;

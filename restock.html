@@ -140,7 +140,7 @@ Pilih produk untuk melihat informasi stok.
 
 <script>
 const DB_NAME = "TOKOKU_DB";
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 
 let db;
 let products = [];
@@ -191,7 +191,7 @@ function openDatabase(){
       reject(new Error(
         "Database masih digunakan halaman lain. Tutup halaman TOKOKU lainnya."
       ));
-    };
+     };
   });
 }
 function getAll(storeName){

@@ -1,0 +1,394 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101815">
+<title>Restock Barang | TOKOKU</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;
+  padding:18px;
+  background:#101815;
+  color:#edf5ef;
+  font-family:Arial,sans-serif;
+}
+.container{max-width:900px;margin:auto}
+h1{color:#62d49a}
+.card{
+  background:#17221d;
+  border:1px solid #2b3b32;
+  border-radius:12px;
+  padding:18px;
+  margin-bottom:18px;
+}
+label{
+  display:block;
+  color:#91a397;
+  font-size:13px;
+  margin-top:12px;
+}
+input,select{
+  width:100%;
+  padding:12px;
+  margin-top:7px;
+  border:1px solid #2b3b32;
+  border-radius:7px;
+  background:#101815;
+  color:white;
+  font-size:15px;
+}
+button{
+  padding:12px 16px;
+  border:0;
+  border-radius:7px;
+  background:#62d49a;
+  color:#101815;
+  font-weight:bold;
+  cursor:pointer;
+  margin-top:15px;
+}
+button:disabled{opacity:.5}
+.back{color:#62d49a;text-decoration:none}
+.summary{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+  gap:12px;
+}
+.summary div{
+  background:#101815;
+  padding:14px;
+  border-radius:9px;
+}
+.summary small{color:#91a397}
+.summary h2{margin:8px 0;color:#62d49a}
+.history-item{
+  padding:14px 0;
+  border-bottom:1px solid #2b3b32;
+}
+.history-item small{color:#91a397}
+.total{
+  color:#62d49a;
+  font-weight:bold;
+}
+.notice{
+  padding:12px;
+  background:#263629;
+  border-radius:8px;
+  color:#b7edca;
+  font-size:13px;
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<a class="back" href="./index.html">← Kembali ke Dashboard</a>
+<h1>📦 Restock Barang</h1>
+
+<div class="card">
+<h3>Tambah Barang Masuk</h3>
+
+<form id="restockForm">
+
+<label>Pilih Produk</label>
+<select id="productSelect" required>
+<option value="">Memuat produk...</option>
+</select>
+
+<div id="productInfo" class="notice" style="margin-top:12px">
+Pilih produk untuk melihat informasi stok.
+</div>
+
+<label>Jumlah Barang Masuk</label>
+<input id="quantity" type="number" min="1" step="1" required placeholder="Contoh: 20">
+
+<label>Harga Modal Terbaru per Unit (Rp)</label>
+<input id="buyPrice" type="number" min="0" step="1" required placeholder="Contoh: 12000">
+
+<label>Total Pembelian</label>
+<input id="totalCost" type="text" readonly value="Rp0">
+
+<button type="submit" id="saveBtn">Simpan Restock</button>
+</form>
+</div>
+
+<div class="card">
+<h3>Ringkasan Restock</h3>
+<div class="summary">
+  <div>
+    <small>Total Restock</small>
+    <h2 id="totalRestock">0</h2>
+  </div>
+  <div>
+    <small>Total Pengeluaran</small>
+    <h2 id="totalExpense">Rp0</h2>
+  </div>
+</div>
+</div>
+
+<div class="card">
+<h3>Riwayat Restock</h3>
+<div id="restockHistory">Memuat riwayat...</div>
+</div>
+
+</div>
+
+<script>
+const DB_NAME = "TOKOKU_DB";
+const DB_VERSION = 2;
+
+let db;
+let products = [];
+
+const $ = id => document.getElementById(id);
+
+const rupiah = value =>
+  "Rp" + Number(value || 0).toLocaleString("id-ID");
+
+function openDatabase(){
+  return new Promise((resolve,reject)=>{
+    const request = indexedDB.open(DB_NAME,DB_VERSION);
+
+    request.onupgradeneeded = event => {
+      const database = event.target.result;
+
+      if(!database.objectStoreNames.contains("restocks")){
+        database.createObjectStore("restocks",{
+          keyPath:"id",
+          autoIncrement:true
+        });
+      }
+    };
+
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+function getAll(storeName){
+  return new Promise((resolve,reject)=>{
+    const tx = db.transaction(storeName,"readonly");
+    const request = tx.objectStore(storeName).getAll();
+
+    request.onsuccess = () => resolve(request.result || []);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+function loadProductOptions(){
+  const select = $("productSelect");
+
+  if(!products.length){
+    select.innerHTML = '<option value="">Belum ada produk</option>';
+    return;
+  }
+
+  select.innerHTML =
+    '<option value="">-- Pilih Produk --</option>' +
+    products.map(p=>`
+      <option value="${p.id}">
+        ${escapeHTML(p.name)} (Stok: ${Number(p.stock) || 0})
+      </option>
+    `).join("");
+}
+
+function escapeHTML(value){
+  return String(value).replace(/[&<>"']/g,c=>({
+    "&":"&amp;",
+    "<":"&lt;",
+    ">":"&gt;",
+    '"':"&quot;",
+    "'":"&#39;"
+  }[c]));
+}
+
+function selectedProduct(){
+  const id = Number($("productSelect").value);
+  return products.find(p=>p.id === id);
+}
+
+function updateProductInfo(){
+  const product = selectedProduct();
+
+  if(!product){
+    $("productInfo").textContent =
+      "Pilih produk untuk melihat informasi stok.";
+    $("buyPrice").value = "";
+    updateTotal();
+    return;
+  }
+
+  $("productInfo").innerHTML = `
+    Stok saat ini: <strong>${Number(product.stock) || 0} unit</strong><br>
+    Harga modal saat ini: <strong>${rupiah(product.buy)}</strong>
+  `;
+
+  $("buyPrice").value = Number(product.buy) || 0;
+  updateTotal();
+}
+
+function updateTotal(){
+  const quantity = Math.max(0,Number($("quantity").value) || 0);
+  const price = Math.max(0,Number($("buyPrice").value) || 0);
+
+  $("totalCost").value = rupiah(quantity * price);
+}
+
+async function saveRestock(product,quantity,buyPrice){
+  return new Promise((resolve,reject)=>{
+    const tx = db.transaction(["products","restocks"],"readwrite");
+
+    const productStore = tx.objectStore("products");
+    const restockStore = tx.objectStore("restocks");
+
+    const request = productStore.get(product.id);
+
+    request.onsuccess = () => {
+      const current = request.result;
+
+      if(!current){
+        tx.abort();
+        return;
+      }
+
+      const oldStock = Number(current.stock) || 0;
+
+      current.stock = oldStock + quantity;
+      current.buy = buyPrice;
+
+      productStore.put(current);
+
+      restockStore.add({
+        date:new Date().toISOString(),
+        productId:current.id,
+        productName:current.name,
+        quantity:quantity,
+        oldStock:oldStock,
+        newStock:current.stock,
+        oldBuy:Number(product.buy) || 0,
+        buyPrice:buyPrice,
+        total:quantity * buyPrice
+      });
+    };
+
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error("Restock dibatalkan"));
+  });
+}
+
+async function renderHistory(){
+  const records = await getAll("restocks");
+
+  $("totalRestock").textContent =
+    records.length.toLocaleString("id-ID");
+
+  const expense = records.reduce(
+    (sum,item)=>sum + Number(item.total || 0),0
+  );
+
+  $("totalExpense").textContent = rupiah(expense);
+
+  if(!records.length){
+    $("restockHistory").innerHTML =
+      "<p>Belum ada riwayat restock.</p>";
+    return;
+  }
+
+  const sorted = [...records].sort(
+    (a,b)=>new Date(b.date)-new Date(a.date)
+  );
+
+  $("restockHistory").innerHTML = sorted.map(item=>`
+    <div class="history-item">
+      <strong>${escapeHTML(item.productName)}</strong>
+      <p>
+        ${Number(item.quantity)} unit × ${rupiah(item.buyPrice)}
+      </p>
+      <p class="total">${rupiah(item.total)}</p>
+      <small>
+        Stok: ${item.oldStock} → ${item.newStock} unit<br>
+        ${new Date(item.date).toLocaleString("id-ID")}
+      </small>
+    </div>
+  `).join("");
+}
+
+$("productSelect").addEventListener("change",updateProductInfo);
+$("quantity").addEventListener("input",updateTotal);
+$("buyPrice").addEventListener("input",updateTotal);
+
+$("restockForm").addEventListener("submit",async event=>{
+  event.preventDefault();
+
+  const product = selectedProduct();
+  const quantity = Number($("quantity").value);
+  const buyPrice = Number($("buyPrice").value);
+
+  if(!product){
+    alert("Pilih produk terlebih dahulu.");
+    return;
+  }
+
+  if(!Number.isSafeInteger(quantity) || quantity <= 0){
+    alert("Jumlah barang harus berupa bilangan bulat lebih dari 0.");
+    return;
+  }
+
+  if(!Number.isSafeInteger(buyPrice) || buyPrice < 0){
+    alert("Harga modal harus berupa angka bulat dan tidak negatif.");
+    return;
+  }
+
+  if(!confirm(
+    "Simpan restock " + product.name +
+    " sebanyak " + quantity + " unit dengan total " +
+    rupiah(quantity * buyPrice) + "?"
+  )) return;
+
+  $("saveBtn").disabled = true;
+
+  try{
+    await saveRestock(product,quantity,buyPrice);
+
+    alert("Restock berhasil disimpan!");
+
+    $("restockForm").reset();
+
+    products = await getAll("products");
+    loadProductOptions();
+    updateProductInfo();
+    await renderHistory();
+
+  }catch(error){
+    console.error(error);
+    alert("Restock gagal disimpan: " + error.message);
+  }finally{
+    $("saveBtn").disabled = false;
+  }
+});
+
+(async()=>{
+  try{
+    db = await openDatabase();
+
+    products = await getAll("products");
+
+    loadProductOptions();
+    updateProductInfo();
+    await renderHistory();
+
+  }catch(error){
+    console.error(error);
+    $("restockHistory").textContent =
+      "Gagal membuka database: " + error.message;
+  }
+})();
+</script>
+</body>
+</html>

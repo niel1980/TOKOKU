@@ -62,6 +62,65 @@
         </article>
       </section>
 
+      <!-- PERINGATAN STOK -->
+      <section class="activity" style="margin-top:22px">
+        <div style="
+          display:flex;
+          justify-content:space-between;
+          align-items:center;
+          flex-wrap:wrap;
+          gap:10px;
+          margin-bottom:15px;
+        ">
+          <div>
+            <h3 style="margin:0">⚠️ Peringatan Stok</h3>
+            <small style="color:#9ca9a0">
+              Produk dengan stok 5 unit atau kurang
+            </small>
+          </div>
+
+          <a href="./products.html" style="
+            color:#55d68b;
+            text-decoration:none;
+            font-size:13px;
+            font-weight:bold;
+          ">Kelola Produk →</a>
+        </div>
+
+        <div style="
+          display:flex;
+          gap:12px;
+          flex-wrap:wrap;
+          margin-bottom:15px;
+        ">
+          <div style="
+            flex:1;
+            min-width:110px;
+            padding:13px;
+            border-radius:10px;
+            background:#351e20;
+          ">
+            <small style="color:#ff8585">Stok Habis</small>
+            <h2 id="outOfStockCount" style="margin:7px 0;color:#ff7777">0</h2>
+          </div>
+
+          <div style="
+            flex:1;
+            min-width:110px;
+            padding:13px;
+            border-radius:10px;
+            background:#352d1b;
+          ">
+            <small style="color:#ffd477">Perlu Restock</small>
+            <h2 id="lowStockCount" style="margin:7px 0;color:#ffd477">0</h2>
+          </div>
+        </div>
+
+        <div id="stockAlerts">
+          <p>Memeriksa stok produk...</p>
+        </div>
+      </section>
+
       <section class="activity">
         <h3>Aktivitas Terbaru</h3>
         <div id="recentActivity">
@@ -76,6 +135,9 @@
   <script>
   const DB_NAME = "TOKOKU_DB";
   const DB_VERSION = 2;
+
+  // Batas stok menipis
+  const LOW_STOCK_LIMIT = 5;
 
   const rupiah = value =>
     "Rp" + Number(value || 0).toLocaleString("id-ID");
@@ -144,6 +206,7 @@
       document.getElementById("totalProducts").textContent =
         products.length.toLocaleString("id-ID");
 
+      renderStockAlerts(products);
       renderRecentActivity(transactions);
 
     }catch(error){
@@ -155,7 +218,88 @@
 
       document.getElementById("recentActivity").innerHTML =
         "<p>Gagal membaca data transaksi.</p>";
+
+      document.getElementById("stockAlerts").innerHTML =
+        "<p>Gagal membaca stok produk.</p>";
     }
+  }
+
+  function renderStockAlerts(products){
+    const container = document.getElementById("stockAlerts");
+
+    const alerts = products
+      .map(product=>({
+        ...product,
+        currentStock: Math.max(0,Number(product.stock) || 0)
+      }))
+      .filter(product=>product.currentStock <= LOW_STOCK_LIMIT)
+      .sort((a,b)=>a.currentStock-b.currentStock);
+
+    const outOfStock = alerts.filter(p=>p.currentStock === 0);
+    const lowStock = alerts.filter(p=>p.currentStock > 0);
+
+    document.getElementById("outOfStockCount").textContent =
+      outOfStock.length;
+
+    document.getElementById("lowStockCount").textContent =
+      alerts.length;
+
+    if(!alerts.length){
+      container.innerHTML = `
+        <div style="
+          padding:18px;
+          text-align:center;
+          color:#55d68b;
+          background:#172b20;
+          border-radius:10px;
+        ">
+          <strong>✓ Semua stok aman!</strong>
+          <p style="margin:6px 0 0;font-size:13px">
+            Tidak ada produk yang perlu di-restock.
+          </p>
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = alerts.map(product=>{
+      const habis = product.currentStock === 0;
+
+      return `
+        <div style="
+          display:flex;
+          justify-content:space-between;
+          align-items:center;
+          gap:10px;
+          flex-wrap:wrap;
+          padding:13px 10px;
+          margin-bottom:8px;
+          border-radius:9px;
+          border-left:4px solid ${habis ? "#ff6666" : "#e8b94e"};
+          background:${habis ? "#291d20" : "#2b281e"};
+        ">
+          <div style="min-width:0;flex:1">
+            <strong style="overflow-wrap:anywhere">
+              ${escapeHTML(product.name || "Produk tanpa nama")}
+            </strong>
+            <p style="
+              margin:5px 0 0;
+              color:#aeb8b0;
+              font-size:12px;
+            ">
+              ${habis ? "Stok sudah habis" : "Stok hampir habis"}
+            </p>
+          </div>
+
+          <strong style="
+            color:${habis ? "#ff7777" : "#ffd477"};
+            white-space:nowrap;
+          ">
+            ${product.currentStock} unit
+          </strong>
+        </div>
+      `;
+    }).join("");
   }
 
   function renderRecentActivity(transactions){
@@ -201,7 +345,6 @@
 
   loadDashboard();
 
-  // Perbarui ringkasan saat kembali ke dashboard.
   window.addEventListener("pageshow",loadDashboard);
 
   if("serviceWorker" in navigator){

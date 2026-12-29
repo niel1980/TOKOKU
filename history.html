@@ -223,6 +223,154 @@ function printReceipt(id) {
 
   if (!printWindow) {
     alert("Izinkan pop-up untuk mencetak struk.");
+
+let db;
+let transactions = [];
+
+const money = value =>
+  "Rp" + Number(value || 0).toLocaleString("id-ID");
+
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open("TOKOKU_DB", 2);
+
+    request.onsuccess = () => {
+      resolve(request.result);
+    };
+
+    request.onerror = () => {
+      reject(request.error);
+    };
+
+    request.onblocked = () => {
+      reject(new Error("Database sedang digunakan tab lain."));
+    };
+  });
+}
+
+function getTransactions() {
+  return new Promise((resolve, reject) => {
+    try {
+      const tx = db.transaction("transactions", "readonly");
+      const store = tx.objectStore("transactions");
+      const req = store.getAll();
+
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    } catch (error) {
+      reject(error);
+    }
+  });
+}
+
+async function loadHistory() {
+  const list = document.getElementById("transactionList");
+  list.textContent = "Memuat...";
+
+  try {
+    transactions = await getTransactions();
+
+    transactions.sort((a, b) =>
+      new Date(b.date) - new Date(a.date)
+    );
+
+    const query = document.getElementById("search")
+      .value.toLowerCase();
+
+    const filtered = transactions.filter(t => {
+      const date = new Date(t.date).toLocaleString("id-ID");
+
+      return String(t.id).includes(query) ||
+        date.toLowerCase().includes(query);
+    });
+
+    document.getElementById("count").textContent =
+      transactions.length;
+
+    const totalSales = transactions.reduce(
+      (sum, t) => sum + Number(t.total || 0), 0
+    );
+
+    document.getElementById("sales").textContent =
+      money(totalSales);
+
+    list.innerHTML = "";
+
+    if (filtered.length === 0) {
+      list.textContent = transactions.length === 0
+        ? "Belum ada transaksi."
+        : "Transaksi tidak ditemukan.";
+
+      list.className = "empty";
+      return;
+    }
+
+    list.className = "";
+
+    filtered.forEach(t => {
+      const item = document.createElement("div");
+      item.className = "transaction";
+
+      const title = document.createElement("strong");
+      title.textContent = "Transaksi #" + t.id;
+
+      const date = document.createElement("small");
+      date.textContent =
+        new Date(t.date).toLocaleString("id-ID");
+
+      const detail = document.createElement("p");
+      detail.textContent = (t.items || []).map(i =>
+        i.name + " × " + i.qty
+      ).join(", ");
+
+      const total = document.createElement("h3");
+      total.textContent = money(t.total);
+
+      const button = document.createElement("button");
+      button.textContent = "Lihat / Cetak Struk";
+      button.onclick = () => printReceipt(t.id);
+
+      item.append(
+        title,
+        document.createElement("br"),
+        date,
+        detail,
+        total,
+        button
+      );
+
+      list.appendChild(item);
+    });
+
+  } catch (error) {
+    console.error("Kesalahan Riwayat:", error);
+    list.className = "empty";
+    list.textContent =
+      "Gagal memuat riwayat: " + error.message;
+  }
+}
+
+function printReceipt(id) {
+  const t = transactions.find(x => x.id === id);
+
+  if (!t) {
+    alert("Transaksi tidak ditemukan!");
+    return;
+  }
+
+  const rows = (t.items || []).map(i => `
+    <tr>
+      <td>${escapeHTML(i.name)}</td>
+      <td>${i.qty}</td>
+      <td>${money(i.price)}</td>
+      <td>${money(i.qty * i.price)}</td>
+    </tr>
+  `).join("");
+
+  const printWindow = window.open("", "_blank");
+
+  if (!printWindow) {
+    alert("Izinkan pop-up untuk mencetak struk.");
     return;
   }
 
@@ -235,8 +383,8 @@ function printReceipt(id) {
       <style>
         body {
           font-family: monospace;
-          color: #000;
-          background: #fff;
+          color: black;
+          background: white;
           width: 300px;
           margin: 15px auto;
           font-size: 12px;
@@ -258,12 +406,8 @@ function printReceipt(id) {
           font-weight: bold;
         }
         @media print {
-          body {
-            margin: 0 auto;
-          }
-          .no-print {
-            display: none;
-          }
+          body { margin: 0 auto; }
+          .no-print { display: none; }
         }
       </style>
     </head>
@@ -274,9 +418,7 @@ function printReceipt(id) {
       <p>No: ${t.id}</p>
       <p>${new Date(t.date).toLocaleString("id-ID")}</p>
       <hr>
-      <table>
-        <tbody>${rows}</tbody>
-      </table>
+      <table><tbody>${rows}</tbody></table>
       <hr>
       <p class="total">TOTAL: ${money(t.total)}</p>
       <p>Bayar: ${money(t.payment)}</p>
@@ -303,18 +445,30 @@ function escapeHTML(value) {
   })[char]);
 }
 
-})();
-  setTimeout(async () => {
+document.getElementById("search").addEventListener(
+  "input",
+  loadHistory
+);
+
+// Inisialisasi database dan riwayat
+(async function initHistory() {
   try {
-    const all = await getTransactions();
-    alert(
-      "Database: " + db.name +
-      "\nTransaksi ditemukan: " + all.length
-    );
-  } catch (e) {
-    alert("Error: " + e.message);
+    db = await openDB();
+
+    if (!db.objectStoreNames.contains("transactions")) {
+      throw new Error("Tabel transaksi tidak ditemukan.");
+    }
+
+    await loadHistory();
+
+  } catch (error) {
+    console.error(error);
+
+    document.getElementById("transactionList").textContent =
+      "Gagal membuka database: " + error.message;
   }
-}, 2000);
+})();
+
 </script>
 </body>
 </html>

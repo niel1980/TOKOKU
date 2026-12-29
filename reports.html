@@ -71,9 +71,12 @@ th{color:#86efac}
 </div>
 
 <div class="notice">
-  ⚠️ Keuntungan menggunakan harga beli saat ini untuk transaksi lama jika harga beli tidak tersimpan pada transaksi tersebut. Angka ini merupakan estimasi, bukan laporan laba historis yang pasti.
+  Keuntungan transaksi baru dihitung berdasarkan harga beli
+  yang tersimpan saat checkout. Transaksi lama yang belum
+  memiliki data harga beli menggunakan harga beli produk
+  saat ini sebagai estimasi.
 </div>
-
+  
 <div class="panel">
   <h3>🏆 Produk paling laris</h3>
   <table>
@@ -150,13 +153,19 @@ function filterTransactions(transactions){
 
 function calculateProfit(item){
   const product = productMap.get(String(item.id));
-  const buyPrice = item.buyPrice != null
+
+  const hasSavedBuyPrice =
+    item.buyPrice !== undefined &&
+    item.buyPrice !== null;
+
+  const buyPrice = hasSavedBuyPrice
     ? Number(item.buyPrice)
     : Number(product?.buy || 0);
 
-  return (Number(item.price || 0)-buyPrice)*Number(item.qty || 0);
+  return (
+    Number(item.price || 0) - buyPrice
+  ) * Number(item.qty || 0);
 }
-
 function renderReport(transactions){
   let revenue = 0;
   let profit = 0;

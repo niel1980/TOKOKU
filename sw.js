@@ -11,6 +11,7 @@ const FILES_TO_CACHE = [
   "./history.html",
   "./reports.html",
   "./restock.html"
+  "./backup.html"
 ];
 
 self.addEventListener("install", event => {

@@ -1,0 +1,498 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101815">
+<title>Backup Database | TOKOKU</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;padding:16px;
+  background:#101815;color:#edf5ef;
+  font-family:Arial,sans-serif
+}
+.container{max-width:650px;margin:auto}
+header{
+  display:flex;justify-content:space-between;
+  align-items:center;gap:10px;flex-wrap:wrap
+}
+h1{color:#62d49a}
+a{color:#62d49a}
+.card{
+  background:#17221d;border:1px solid #2b3b32;
+  border-radius:14px;padding:18px;margin:16px 0
+}
+button{
+  width:100%;padding:13px;margin-top:10px;
+  border:0;border-radius:8px;
+  background:#62d49a;color:#102018;
+  font-weight:bold;font-size:15px
+}
+button:disabled{opacity:.5}
+.danger{background:#753737;color:white}
+input{
+  width:100%;padding:12px;margin-top:12px;
+  background:#101815;color:white;
+  border:1px solid #405348;border-radius:8px
+}
+.muted{color:#91a397;font-size:13px;line-height:1.6}
+.message{
+  display:none;padding:12px;border-radius:8px;
+  margin-top:12px;overflow-wrap:anywhere
+}
+.success{display:block;background:#173b2a;color:#8df0b4}
+.error{display:block;background:#442525;color:#ffaaaa}
+.warning{
+  background:#40351c;color:#ffe0a0;
+  padding:12px;border-radius:8px;
+  font-size:13px;line-height:1.6
+}
+.stat{
+  display:flex;justify-content:space-between;
+  padding:10px 0;border-bottom:1px solid #2b3b32
+}
+.stat:last-child{border:0}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<header>
+  <h1>🛡️ Backup TOKOKU</h1>
+  <a href="./index.html">← Dashboard</a>
+</header>
+
+<div class="card">
+  <h3>📦 Status Database</h3>
+  <p id="status" class="muted">Menghubungkan database...</p>
+
+  <div class="stat">
+    <span>Produk</span>
+    <strong id="productCount">-</strong>
+  </div>
+  <div class="stat">
+    <span>Transaksi</span>
+    <strong id="transactionCount">-</strong>
+  </div>
+  <div class="stat">
+    <span>Riwayat Restock</span>
+    <strong id="restockCount">-</strong>
+  </div>
+</div>
+
+<div class="card">
+  <h3>💾 Buat Backup</h3>
+  <p class="muted">
+    Simpan seluruh data TOKOKU ke dalam satu file
+    JSON yang bisa disimpan di HP.
+  </p>
+
+  <button id="backupButton" disabled>
+    DOWNLOAD BACKUP
+  </button>
+  <div id="backupMessage" class="message"></div>
+</div>
+
+<div class="card">
+  <h3>♻️ Restore Database</h3>
+  <p class="muted">
+    Pilih file backup TOKOKU yang sebelumnya sudah
+    kamu download.
+  </p>
+
+  <input
+    type="file"
+    id="backupFile"
+    accept=".json,application/json"
+  >
+
+  <div class="warning">
+    PERINGATAN: Restore akan mengganti seluruh produk,
+    transaksi, dan riwayat restock yang sekarang ada
+    dengan isi file backup.
+    Pastikan kamu sudah membuat backup terbaru sebelum
+    melakukan pemulihan.
+  </div>
+
+  <button class="danger" id="restoreButton" disabled>
+    RESTORE DATABASE
+  </button>
+
+  <div id="restoreMessage" class="message"></div>
+</div>
+
+<p class="muted" style="text-align:center">
+  TOKOKU Database Backup System • Versi 1.0
+</p>
+
+</div>
+
+<script>
+"use strict";
+
+const DB_NAME = "TOKOKU_DB";
+const DB_VERSION = 4;
+
+let db = null;
+let selectedBackup = null;
+let busy = false;
+
+const $ = id => document.getElementById(id);
+
+function setStatus(message,error=false){
+  $("status").textContent = message;
+  $("status").style.color = error ? "#ff7777" : "#62d49a";
+}
+
+function showMessage(id,message,type){
+  $(id).textContent = message;
+  $(id).className = "message " + type;
+}
+
+function openDB(){
+  return new Promise((resolve,reject)=>{
+    const request = indexedDB.open(DB_NAME,DB_VERSION);
+
+    request.onsuccess = ()=>{
+      resolve(request.result);
+    };
+
+    request.onerror = ()=>{
+      reject(request.error);
+    };
+
+    request.onblocked = ()=>{
+      reject(new Error(
+        "Database sedang digunakan halaman lain. Tutup tab TOKOKU lainnya."
+      ));
+    };
+  });
+}
+
+function readStore(storeName){
+  return new Promise((resolve,reject)=>{
+    try{
+      const tx = db.transaction(storeName,"readonly");
+      const request = tx.objectStore(storeName).getAll();
+
+      request.onsuccess = ()=>{
+        resolve(request.result || []);
+      };
+
+      request.onerror = ()=>{
+        reject(request.error);
+      };
+
+      tx.onabort = ()=>{
+        reject(tx.error || new Error("Gagal membaca database."));
+      };
+
+    }catch(error){
+      reject(error);
+    }
+  });
+}
+
+async function loadDatabase(){
+  try{
+    setStatus("Membuka database...");
+
+    db = await openDB();
+
+    const requiredStores = [
+      "products",
+      "transactions",
+      "restocks"
+    ];
+
+    for(const name of requiredStores){
+      if(!db.objectStoreNames.contains(name)){
+        throw new Error("Tabel " + name + " tidak ditemukan.");
+      }
+    }
+
+    const [products,transactions,restocks] =
+      await Promise.all([
+        readStore("products"),
+        readStore("transactions"),
+        readStore("restocks")
+      ]);
+
+    $("productCount").textContent = products.length;
+    $("transactionCount").textContent = transactions.length;
+    $("restockCount").textContent = restocks.length;
+
+    setStatus("Database terhubung • Siap digunakan");
+
+    $("backupButton").disabled = false;
+
+    db.onversionchange = ()=>{
+      db.close();
+      db = null;
+      setStatus("Database berubah. Muat ulang halaman.",true);
+      $("backupButton").disabled = true;
+    };
+
+  }catch(error){
+    console.error(error);
+    setStatus("Gagal: " + error.message,true);
+  }
+}
+
+/* MEMBUAT BACKUP */
+
+async function createBackup(){
+  if(busy || !db) return;
+
+  busy = true;
+  $("backupButton").disabled = true;
+
+  try{
+    const [products,transactions,restocks] =
+      await Promise.all([
+        readStore("products"),
+        readStore("transactions"),
+        readStore("restocks")
+      ]);
+
+    const backup = {
+      app: "TOKOKU",
+      version: 1,
+      databaseVersion: DB_VERSION,
+      createdAt: new Date().toISOString(),
+      data: {
+        products,
+        transactions,
+        restocks
+      }
+    };
+
+    const json = JSON.stringify(backup,null,2);
+
+    const blob = new Blob(
+      [json],
+      {type:"application/json"}
+    );
+
+    const url = URL.createObjectURL(blob);
+
+    const link = document.createElement("a");
+    const date = new Date().toISOString()
+      .replace(/[:.]/g,"-");
+
+    link.href = url;
+    link.download = "TOKOKU-Backup-" + date + ".json";
+
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    setTimeout(()=>{
+      URL.revokeObjectURL(url);
+    },1000);
+
+    showMessage(
+      "backupMessage",
+      "Backup berhasil dibuat! " +
+      products.length + " produk, " +
+      transactions.length + " transaksi, dan " +
+      restocks.length + " riwayat restock.",
+      "success"
+    );
+
+  }catch(error){
+    console.error(error);
+    showMessage(
+      "backupMessage",
+      "Backup gagal: " + error.message,
+      "error"
+    );
+  }finally{
+    busy = false;
+    $("backupButton").disabled = !db;
+  }
+}
+
+/* VALIDASI FILE BACKUP */
+
+function validateBackup(data){
+  if(!data || typeof data !== "object"){
+    throw new Error("Format file tidak valid.");
+  }
+
+  if(data.app !== "TOKOKU" || data.version !== 1){
+    throw new Error("File bukan backup TOKOKU yang didukung.");
+  }
+
+  if(!data.data || typeof data.data !== "object"){
+    throw new Error("Data backup tidak ditemukan.");
+  }
+
+  const stores = [
+    "products",
+    "transactions",
+    "restocks"
+  ];
+
+  for(const store of stores){
+    if(!Array.isArray(data.data[store])){
+      throw new Error("Data " + store + " tidak valid.");
+    }
+
+    for(const item of data.data[store]){
+      if(!item || typeof item !== "object"){
+        throw new Error("Ada data yang rusak.");
+      }
+
+      if(!Number.isSafeInteger(item.id) || item.id < 1){
+        throw new Error("ID data " + store + " tidak valid.");
+      }
+    }
+  }
+
+  return true;
+}
+
+/* MEMBACA FILE BACKUP */
+
+$("backupFile").addEventListener("change",async event=>{
+  selectedBackup = null;
+  $("restoreButton").disabled = true;
+
+  const file = event.target.files[0];
+
+  if(!file) return;
+
+  try{
+    if(file.size > 50 * 1024 * 1024){
+      throw new Error("Ukuran file melebihi 50 MB.");
+    }
+
+    const text = await file.text();
+    const data = JSON.parse(text);
+
+    validateBackup(data);
+
+    selectedBackup = data;
+
+    showMessage(
+      "restoreMessage",
+      "File valid! " +
+      data.data.products.length + " produk, " +
+      data.data.transactions.length + " transaksi, " +
+      data.data.restocks.length + " riwayat restock. " +
+      "Tanggal backup: " + data.createdAt,
+      "success"
+    );
+
+    $("restoreButton").disabled = false;
+
+  }catch(error){
+    console.error(error);
+
+    showMessage(
+      "restoreMessage",
+      "File tidak dapat digunakan: " + error.message,
+      "error"
+    );
+  }
+});
+
+/* RESTORE DENGAN SATU TRANSAKSI ATOMIK */
+
+function restoreDatabase(data){
+  return new Promise((resolve,reject)=>{
+    let tx;
+
+    try{
+      tx = db.transaction(
+        ["products","transactions","restocks"],
+        "readwrite"
+      );
+
+      const stores = [
+        "products",
+        "transactions",
+        "restocks"
+      ];
+
+      stores.forEach(name=>{
+        const store = tx.objectStore(name);
+        store.clear();
+
+        data.data[name].forEach(item=>{
+          store.put(item);
+        });
+      });
+
+      tx.oncomplete = ()=>resolve();
+
+      tx.onabort = ()=>{
+        reject(tx.error || new Error("Restore dibatalkan."));
+      };
+
+      tx.onerror = ()=>{
+        reject(tx.error || new Error("Restore gagal."));
+      };
+
+    }catch(error){
+      reject(error);
+    }
+  });
+}
+
+async function runRestore(){
+  if(busy || !selectedBackup || !db) return;
+
+  const confirmed = confirm(
+    "PERINGATAN!\n\n" +
+    "Seluruh produk, transaksi, dan riwayat restock " +
+    "saat ini akan diganti dengan data dari file backup.\n\n" +
+    "Apakah kamu sudah membuat backup data terbaru dan yakin ingin melanjutkan?"
+  );
+
+  if(!confirmed) return;
+
+  busy = true;
+  $("restoreButton").disabled = true;
+
+  try{
+    await restoreDatabase(selectedBackup);
+
+    showMessage(
+      "restoreMessage",
+      "Restore berhasil! Seluruh data TOKOKU sudah dipulihkan. Memuat ulang data...",
+      "success"
+    );
+
+    selectedBackup = null;
+    $("backupFile").value = "";
+
+    await loadDatabase();
+
+  }catch(error){
+    console.error(error);
+
+    showMessage(
+      "restoreMessage",
+      "Restore gagal: " + error.message,
+      "error"
+    );
+
+  }finally{
+    busy = false;
+    $("restoreButton").disabled = !selectedBackup;
+  }
+}
+
+$("backupButton").addEventListener("click",createBackup);
+$("restoreButton").addEventListener("click",runRestore);
+
+loadDatabase();
+</script>
+</body>
+</html>

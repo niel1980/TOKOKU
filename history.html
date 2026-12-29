@@ -6,469 +6,407 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#101815">
 <title>Riwayat Transaksi | TOKOKU</title>
-
 <style>
-* { box-sizing: border-box; }
-body {
-  margin: 0;
-  padding: 20px;
-  background: #101815;
-  color: #edf5ef;
-  font-family: Arial, sans-serif;
-}
-.container { max-width: 900px; margin: auto; }
-h1 { color: #62d49a; }
-a { color: #62d49a; }
-.card {
-  background: #17221d;
-  border: 1px solid #2b3b32;
-  border-radius: 12px;
-  padding: 18px;
-  margin: 18px 0;
-}
-input {
-  width: 100%;
-  padding: 12px;
-  background: #101815;
-  color: white;
-  border: 1px solid #2b3b32;
-  border-radius: 7px;
-  margin: 8px 0;
-}
-.transaction {
-  padding: 15px 0;
-  border-bottom: 1px solid #2b3b32;
-}
-.transaction strong { color: #62d49a; }
-small { color: #91a397; }
-button {
-  padding: 10px 14px;
-  border: none;
-  border-radius: 7px;
-  background: #62d49a;
-  color: #101815;
-  font-weight: bold;
-  margin: 5px 3px 5px 0;
-}
-.empty {
-  text-align: center;
-  color: #91a397;
-  padding: 25px;
-}
-@media print {
-  body * {
-    visibility: hidden;
-  }
-
-  #receiptArea,
-  #receiptArea * {
-    visibility: visible;
-  }
-
-  #receiptArea {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 100%;
-    margin: 0;
-    padding: 10px;
-  }
-}
+*{box-sizing:border-box}
+body{margin:0;padding:15px;background:#101815;color:#edf5ef;font-family:Arial,sans-serif}
+.container{max-width:900px;margin:auto}
+header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
+h1{color:#62d49a}
+a{color:#62d49a}
+.card{background:#17221d;border:1px solid #2b3b32;border-radius:14px;padding:16px;margin:15px 0}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.stat{background:#101815;border:1px solid #2b3b32;border-radius:10px;padding:14px}
+.stat span{display:block;color:#91a397;font-size:13px;margin-bottom:8px}
+.stat strong{font-size:20px;color:#62d49a;overflow-wrap:anywhere}
+input,select{width:100%;padding:12px;margin:7px 0;background:#101815;color:white;border:1px solid #405348;border-radius:8px;font-size:15px}
+button{border:0;border-radius:8px;padding:10px 13px;background:#62d49a;color:#102018;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.5}
+.transaction{border:1px solid #2b3b32;border-radius:10px;padding:14px;margin:12px 0}
+.tx-head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.tx-total{color:#62d49a;font-weight:bold;font-size:18px}
+.muted{color:#91a397;font-size:13px}
+.tx-detail{display:none;margin-top:12px;padding-top:12px;border-top:1px solid #2b3b32}
+.tx-detail.open{display:block}
+.item-row{display:flex;justify-content:space-between;gap:10px;padding:7px 0}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.secondary{background:#304239;color:#e8f5ec}
+.empty{text-align:center;color:#91a397;padding:25px}
+.error{color:#ff8888}
+@media(max-width:480px){body{padding:9px}.card{padding:12px}.stat strong{font-size:17px}}
 </style>
 </head>
-
 <body>
 <div class="container">
 
-<div class="no-print">
-<a href="./index.html">← Dashboard</a>
-</div>
-
-<h1>📋 Riwayat Transaksi</h1>
-
-<div class="card">
-<h3>Ringkasan Penjualan</h3>
-<p>Total Transaksi: <strong id="count">0</strong></p>
-<h2 id="sales" style="color:#62d49a">Rp0</h2>
-<small>Total penjualan tersimpan di perangkat ini.</small>
-</div>
-
-<div class="card no-print">
-<h3>Cari Transaksi</h3>
-<input id="search" placeholder="Cari nomor transaksi atau tanggal...">
-<button onclick="loadHistory()">Muat Ulang</button>
-</div>
+<header>
+  <h1>📋 RIWAYAT TOKOKU</h1>
+  <a href="./index.html">← Dashboard</a>
+</header>
 
 <div class="card">
-<h3>Daftar Transaksi</h3>
-<div id="transactionList">Memuat...</div>
+  <strong>Status Database</strong>
+  <p id="status" class="muted">Menghubungkan...</p>
 </div>
 
-<div id="receiptArea"></div>
+<div class="stats">
+  <div class="stat">
+    <span>Total Transaksi</span>
+    <strong id="count">0</strong>
+  </div>
+  <div class="stat">
+    <span>Total Omzet</span>
+    <strong id="revenue">Rp0</strong>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Riwayat Penjualan</h3>
+
+  <label for="search">Cari transaksi atau nama barang</label>
+  <input id="search" type="search" placeholder="Cari transaksi...">
+
+  <label for="receiptWidth">Ukuran kertas struk</label>
+  <select id="receiptWidth">
+    <option value="58">Thermal 58 mm</option>
+    <option value="80">Thermal 80 mm</option>
+  </select>
+
+  <div id="transactionList">
+    <div class="empty">Memuat transaksi...</div>
+  </div>
+</div>
 
 </div>
 
 <script>
-let db;
-let transactions = [];
+"use strict";
 
-const money = value =>
-  "Rp" + Number(value).toLocaleString("id-ID");
-
-function openDB() {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open("TOKOKU_DB", 2);
-
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-}
-
-function getTransactions() {
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction("transactions", "readonly");
-    const req = tx.objectStore("transactions").getAll();
-
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-}
-
-async function loadHistory() {
-  transactions = await getTransactions();
-
-  transactions.sort((a, b) =>
-    new Date(b.date) - new Date(a.date)
-  );
-
-  const query = document.getElementById("search")
-    .value.toLowerCase();
-
-  const filtered = transactions.filter(t => {
-    const date = new Date(t.date).toLocaleString("id-ID");
-    return String(t.id).includes(query) ||
-      date.toLowerCase().includes(query);
-  });
-
-  document.getElementById("count").textContent =
-    transactions.length;
-
-  const totalSales = transactions.reduce(
-    (sum, t) => sum + Number(t.total || 0), 0
-  );
-
-  document.getElementById("sales").textContent =
-    money(totalSales);
-
-  const list = document.getElementById("transactionList");
-  list.innerHTML = "";
-
-  if (!filtered.length) {
-    list.textContent = "Belum ada transaksi.";
-    list.className = "empty";
-    return;
-  }
-
-  list.className = "";
-
-  filtered.forEach(t => {
-    const item = document.createElement("div");
-    item.className = "transaction";
-
-    const title = document.createElement("strong");
-    title.textContent = "Transaksi #" + t.id;
-
-    const date = document.createElement("small");
-    date.textContent =
-      new Date(t.date).toLocaleString("id-ID");
-
-    const detail = document.createElement("p");
-    detail.textContent =
-      (t.items || []).map(i =>
-        i.name + " × " + i.qty
-      ).join(", ");
-
-    const total = document.createElement("h3");
-    total.textContent = money(t.total);
-
-    const button = document.createElement("button");
-    button.textContent = "Lihat / Cetak Struk";
-    button.onclick = () => printReceipt(t.id);
-
-    item.append(title, document.createElement("br"),
-      date, detail, total, button);
-
-    list.appendChild(item);
-  });
-}
-
-
-function printReceipt(id) {
-  const t = transactions.find(x => x.id === id);
-  if (!t) {
-    alert("Transaksi tidak ditemukan!");
-    return;
-  }
-
-  const rows = (t.items || []).map(i => `
-    <tr>
-      <td>${escapeHTML(i.name)}</td>
-      <td>${i.qty}</td>
-      <td>${money(i.price)}</td>
-      <td>${money(i.qty * i.price)}</td>
-    </tr>
-  `).join("");
-
-  const printWindow = window.open("", "_blank");
-
-  if (!printWindow) {
-    alert("Izinkan pop-up untuk mencetak struk.");
+const DB_NAME = "TOKOKU_DB";
+const DB_VERSION = 2;
 
 let db;
 let transactions = [];
 
-const money = value =>
-  "Rp" + Number(value || 0).toLocaleString("id-ID");
+const $ = id => document.getElementById(id);
+const money = value => "Rp" + Number(value || 0).toLocaleString("id-ID");
 
-function openDB() {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open("TOKOKU_DB", 2);
+function escapeHTML(value){
+  return String(value ?? "").replace(/[&<>"']/g,char=>({
+    "&":"&amp;",
+    "<":"&lt;",
+    ">":"&gt;",
+    '"':"&quot;",
+    "'":"&#39;"
+  })[char]);
+}
 
-    request.onsuccess = () => {
+function openDB(){
+  return new Promise((resolve,reject)=>{
+    if(!window.indexedDB){
+      reject(new Error("Browser tidak mendukung IndexedDB."));
+      return;
+    }
+
+    let request;
+
+    try{
+      request = indexedDB.open(DB_NAME,DB_VERSION);
+    }catch(error){
+      reject(error);
+      return;
+    }
+
+    let finished = false;
+
+    const timeout = setTimeout(()=>{
+      if(finished) return;
+      finished = true;
+      reject(new Error("Koneksi database timeout."));
+    },10000);
+
+    request.onsuccess = ()=>{
+      if(finished){
+        request.result.close();
+        return;
+      }
+      finished = true;
+      clearTimeout(timeout);
       resolve(request.result);
     };
 
-    request.onerror = () => {
-      reject(request.error);
+    request.onerror = ()=>{
+      if(finished) return;
+      finished = true;
+      clearTimeout(timeout);
+      reject(request.error || new Error("Database gagal dibuka."));
     };
 
-    request.onblocked = () => {
+    request.onblocked = ()=>{
+      if(finished) return;
+      finished = true;
+      clearTimeout(timeout);
       reject(new Error("Database sedang digunakan tab lain."));
     };
   });
 }
 
-function getTransactions() {
-  return new Promise((resolve, reject) => {
-    try {
-      const tx = db.transaction("transactions", "readonly");
-      const store = tx.objectStore("transactions");
-      const req = store.getAll();
+function getTransactions(){
+  return new Promise((resolve,reject)=>{
+    try{
+      const tx = db.transaction("transactions","readonly");
+      const request = tx.objectStore("transactions").getAll();
 
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
-    } catch (error) {
+      request.onsuccess = ()=>resolve(request.result || []);
+      request.onerror = ()=>reject(request.error);
+      tx.onabort = ()=>reject(tx.error || new Error("Gagal membaca transaksi."));
+    }catch(error){
       reject(error);
     }
   });
 }
 
-async function loadHistory() {
-  const list = document.getElementById("transactionList");
-  list.textContent = "Memuat...";
+function formatDate(value){
+  const date = new Date(value);
+  if(Number.isNaN(date.getTime())) return "Tanggal tidak diketahui";
 
-  try {
-    transactions = await getTransactions();
-
-    transactions.sort((a, b) =>
-      new Date(b.date) - new Date(a.date)
-    );
-
-    const query = document.getElementById("search")
-      .value.toLowerCase();
-
-    const filtered = transactions.filter(t => {
-      const date = new Date(t.date).toLocaleString("id-ID");
-
-      return String(t.id).includes(query) ||
-        date.toLowerCase().includes(query);
-    });
-
-    document.getElementById("count").textContent =
-      transactions.length;
-
-    const totalSales = transactions.reduce(
-      (sum, t) => sum + Number(t.total || 0), 0
-    );
-
-    document.getElementById("sales").textContent =
-      money(totalSales);
-
-    list.innerHTML = "";
-
-    if (filtered.length === 0) {
-      list.textContent = transactions.length === 0
-        ? "Belum ada transaksi."
-        : "Transaksi tidak ditemukan.";
-
-      list.className = "empty";
-      return;
-    }
-
-    list.className = "";
-
-    filtered.forEach(t => {
-      const item = document.createElement("div");
-      item.className = "transaction";
-
-      const title = document.createElement("strong");
-      title.textContent = "Transaksi #" + t.id;
-
-      const date = document.createElement("small");
-      date.textContent =
-        new Date(t.date).toLocaleString("id-ID");
-
-      const detail = document.createElement("p");
-      detail.textContent = (t.items || []).map(i =>
-        i.name + " × " + i.qty
-      ).join(", ");
-
-      const total = document.createElement("h3");
-      total.textContent = money(t.total);
-
-      const button = document.createElement("button");
-      button.textContent = "Lihat / Cetak Struk";
-      button.onclick = () => printReceipt(t.id);
-
-      item.append(
-        title,
-        document.createElement("br"),
-        date,
-        detail,
-        total,
-        button
-      );
-
-      list.appendChild(item);
-    });
-
-  } catch (error) {
-    console.error("Kesalahan Riwayat:", error);
-    list.className = "empty";
-    list.textContent =
-      "Gagal memuat riwayat: " + error.message;
-  }
+  return date.toLocaleString("id-ID",{
+    day:"2-digit",
+    month:"long",
+    year:"numeric",
+    hour:"2-digit",
+    minute:"2-digit"
+  });
 }
 
-function printReceipt(id) {
-  const t = transactions.find(x => x.id === id);
+function renderStats(){
+  $("count").textContent = transactions.length;
 
-  if (!t) {
-    alert("Transaksi tidak ditemukan!");
+  const revenue = transactions.reduce((sum,tx)=>{
+    return sum + Number(tx.total || 0);
+  },0);
+
+  $("revenue").textContent = money(revenue);
+}
+
+function renderTransactions(){
+  const list = $("transactionList");
+  const query = $("search").value.trim().toLowerCase();
+
+  const filtered = transactions.filter(tx=>{
+    const idText = String(tx.id ?? "").toLowerCase();
+    const dateText = formatDate(tx.date).toLowerCase();
+    const items = Array.isArray(tx.items) ? tx.items : [];
+
+    return idText.includes(query) ||
+      dateText.includes(query) ||
+      items.some(item=>String(item.name || "").toLowerCase().includes(query));
+  });
+
+  list.innerHTML = "";
+
+  if(!filtered.length){
+    list.innerHTML = '<div class="empty">Tidak ada transaksi yang ditemukan.</div>';
     return;
   }
 
-  const rows = (t.items || []).map(i => `
-    <tr>
-      <td>${escapeHTML(i.name)}</td>
-      <td>${i.qty}</td>
-      <td>${money(i.price)}</td>
-      <td>${money(i.qty * i.price)}</td>
-    </tr>
+  filtered.forEach(tx=>{
+    const card = document.createElement("div");
+    card.className = "transaction";
+
+    const head = document.createElement("div");
+    head.className = "tx-head";
+
+    const info = document.createElement("div");
+
+    const title = document.createElement("strong");
+    title.textContent = "Transaksi #" + (tx.id ?? "-");
+
+    const date = document.createElement("p");
+    date.className = "muted";
+    date.textContent = formatDate(tx.date);
+
+    info.append(title,date);
+
+    const total = document.createElement("div");
+    total.className = "tx-total";
+    total.textContent = money(tx.total);
+
+    head.append(info,total);
+
+    const detail = document.createElement("div");
+    detail.className = "tx-detail";
+
+    const items = Array.isArray(tx.items) ? tx.items : [];
+
+    if(!items.length){
+      const empty = document.createElement("p");
+      empty.className = "muted";
+      empty.textContent = "Detail barang tidak tersedia.";
+      detail.appendChild(empty);
+    }
+
+    items.forEach(item=>{
+      const row = document.createElement("div");
+      row.className = "item-row";
+
+      const name = document.createElement("span");
+      name.textContent = (item.name || "Produk") + " × " + Number(item.qty || 0);
+
+      const price = document.createElement("strong");
+      price.textContent = money(Number(item.price || 0) * Number(item.qty || 0));
+
+      row.append(name,price);
+      detail.appendChild(row);
+    });
+
+    const divider = document.createElement("hr");
+    divider.style.border = "0";
+    divider.style.borderTop = "1px solid #2b3b32";
+
+    const payment = document.createElement("p");
+    payment.textContent = "Pembayaran: " + money(tx.payment);
+
+    const change = document.createElement("p");
+    change.textContent = "Kembalian: " + money(tx.change);
+
+    detail.append(divider,payment,change);
+
+    const actions = document.createElement("div");
+    actions.className = "actions";
+
+    const toggle = document.createElement("button");
+    toggle.className = "secondary";
+    toggle.textContent = "Lihat Detail";
+    toggle.addEventListener("click",()=>{
+      const open = detail.classList.toggle("open");
+      toggle.textContent = open ? "Tutup Detail" : "Lihat Detail";
+    });
+
+    const print = document.createElement("button");
+    print.textContent = "Cetak Struk";
+    print.addEventListener("click",()=>printReceipt(tx));
+
+    actions.append(toggle,print);
+    card.append(head,actions,detail);
+    list.appendChild(card);
+  });
+}
+
+function printReceipt(tx){
+  const width = $("receiptWidth").value;
+  const items = Array.isArray(tx.items) ? tx.items : [];
+
+  const rows = items.map(item=>`
+    <div class="item">
+      <div>${escapeHTML(item.name || "Produk")}</div>
+      <div class="line">
+        <span>${Number(item.qty || 0)} x ${money(item.price)}</span>
+        <strong>${money(Number(item.qty || 0) * Number(item.price || 0))}</strong>
+      </div>
+    </div>
   `).join("");
 
-  const printWindow = window.open("", "_blank");
+  const receipt = `
+  <!DOCTYPE html>
+  <html lang="id">
+  <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Struk TOKOKU #${escapeHTML(tx.id ?? "")}</title>
+  <style>
+    @page{size:${width}mm auto;margin:3mm}
+    *{box-sizing:border-box}
+    body{font-family:monospace;color:#000;margin:0;font-size:12px}
+    .receipt{width:100%;max-width:${width}mm;margin:auto}
+    h2{text-align:center;font-size:18px;margin:3px 0}
+    p{text-align:center;margin:4px 0}
+    hr{border:0;border-top:1px dashed #000;margin:9px 0}
+    .line{display:flex;justify-content:space-between;gap:5px;margin-top:3px}
+    .item{margin:8px 0}
+    .summary div{display:flex;justify-content:space-between;margin:5px 0}
+    .grand{font-size:15px;font-weight:bold}
+    .footer{text-align:center;margin-top:15px}
+  </style>
+  </head>
+  <body>
+  <div class="receipt">
+    <h2>TOKOKU</h2>
+    <p>Terima kasih sudah berbelanja</p>
+    <hr>
+    <div>No. Transaksi: #${escapeHTML(tx.id ?? "-")}</div>
+    <div>${escapeHTML(formatDate(tx.date))}</div>
+    <hr>
+    ${rows}
+    <hr>
+    <div class="summary">
+      <div class="grand"><span>TOTAL</span><strong>${money(tx.total)}</strong></div>
+      <div><span>Bayar</span><strong>${money(tx.payment)}</strong></div>
+      <div><span>Kembalian</span><strong>${money(tx.change)}</strong></div>
+    </div>
+    <hr>
+    <div class="footer">Barang yang sudah dibeli<br>Terima kasih!</div>
+  </div>
+  <script>
+    window.onload = function(){
+      setTimeout(function(){window.print();},300);
+    };
+  <\/script>
+  </body>
+  </html>`;
 
-  if (!printWindow) {
-    alert("Izinkan pop-up untuk mencetak struk.");
+  const popup = window.open("","_blank","width=500,height=700");
+
+  if(!popup){
+    alert("Jendela cetak diblokir browser. Izinkan pop-up untuk TOKOKU lalu coba lagi.");
     return;
   }
 
-  printWindow.document.write(`
-    <!DOCTYPE html>
-    <html>
-    <head>
-      <title>Struk TOKOKU #${t.id}</title>
-      <meta name="viewport" content="width=device-width, initial-scale=1">
-      <style>
-        body {
-          font-family: monospace;
-          color: black;
-          background: white;
-          width: 300px;
-          margin: 15px auto;
-          font-size: 12px;
-        }
-        h2, .center {
-          text-align: center;
-        }
-        table {
-          width: 100%;
-          border-collapse: collapse;
-          font-size: 11px;
-        }
-        td {
-          padding: 5px 2px;
-          border-bottom: 1px dashed #999;
-        }
-        .total {
-          font-size: 16px;
-          font-weight: bold;
-        }
-        @media print {
-          body { margin: 0 auto; }
-          .no-print { display: none; }
-        }
-      </style>
-    </head>
-    <body>
-      <h2>TOKOKU</h2>
-      <p class="center">BUKTI PEMBAYARAN</p>
-      <hr>
-      <p>No: ${t.id}</p>
-      <p>${new Date(t.date).toLocaleString("id-ID")}</p>
-      <hr>
-      <table><tbody>${rows}</tbody></table>
-      <hr>
-      <p class="total">TOTAL: ${money(t.total)}</p>
-      <p>Bayar: ${money(t.payment)}</p>
-      <p>Kembali: ${money(t.change)}</p>
-      <hr>
-      <p class="center">Terima kasih telah berbelanja!</p>
-      <button class="no-print" onclick="window.print()">
-        CETAK STRUK
-      </button>
-    </body>
-    </html>
-  `);
-
-  printWindow.document.close();
+  popup.document.open();
+  popup.document.write(receipt);
+  popup.document.close();
 }
 
-function escapeHTML(value) {
-  return String(value).replace(/[&<>"']/g, char => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;"
-  })[char]);
-}
+$("search").addEventListener("input",renderTransactions);
 
-document.getElementById("search").addEventListener(
-  "input",
-  loadHistory
-);
+async function init(){
+  try{
+    $("status").textContent = "Membuka database...";
 
-// Inisialisasi database dan riwayat
-(async function initHistory() {
-  try {
     db = await openDB();
 
-    if (!db.objectStoreNames.contains("transactions")) {
-      throw new Error("Tabel transaksi tidak ditemukan.");
+    if(!db.objectStoreNames.contains("transactions")){
+      throw new Error("Tabel transactions tidak ditemukan.");
     }
 
-    await loadHistory();
+    $("status").textContent = "Membaca riwayat transaksi...";
 
-  } catch (error) {
+    transactions = await getTransactions();
+
+    transactions.sort((a,b)=>{
+      return new Date(b.date || 0) - new Date(a.date || 0);
+    });
+
+    renderStats();
+    renderTransactions();
+
+    $("status").textContent = "Terhubung • " + transactions.length + " transaksi ditemukan";
+    $("status").style.color = "#62d49a";
+
+    db.onversionchange = ()=>{
+      db.close();
+      $("status").textContent = "Database berubah. Muat ulang halaman.";
+    };
+
+  }catch(error){
     console.error(error);
-
-    document.getElementById("transactionList").textContent =
-      "Gagal membuka database: " + error.message;
+    $("status").textContent = "Gagal: " + error.message;
+    $("status").className = "error";
+    $("transactionList").innerHTML =
+      '<div class="empty">Riwayat gagal dimuat. Periksa koneksi database.</div>';
   }
-})();
+}
 
+init();
 </script>
 </body>
 </html>

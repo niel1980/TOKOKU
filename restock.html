@@ -140,7 +140,7 @@ Pilih produk untuk melihat informasi stok.
 
 <script>
 const DB_NAME = "TOKOKU_DB";
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 
 let db;
 let products = [];
@@ -157,6 +157,20 @@ function openDatabase(){
     request.onupgradeneeded = event => {
       const database = event.target.result;
 
+      if(!database.objectStoreNames.contains("products")){
+        database.createObjectStore("products",{
+          keyPath:"id",
+          autoIncrement:true
+        });
+      }
+
+      if(!database.objectStoreNames.contains("transactions")){
+        database.createObjectStore("transactions",{
+          keyPath:"id",
+          autoIncrement:true
+        });
+      }
+
       if(!database.objectStoreNames.contains("restocks")){
         database.createObjectStore("restocks",{
           keyPath:"id",
@@ -165,11 +179,21 @@ function openDatabase(){
       }
     };
 
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
+    request.onsuccess = ()=>{
+      resolve(request.result);
+    };
+
+    request.onerror = ()=>{
+      reject(request.error);
+    };
+
+    request.onblocked = ()=>{
+      reject(new Error(
+        "Database masih digunakan halaman lain. Tutup halaman TOKOKU lainnya."
+      ));
+    };
   });
 }
-
 function getAll(storeName){
   return new Promise((resolve,reject)=>{
     const tx = db.transaction(storeName,"readonly");
